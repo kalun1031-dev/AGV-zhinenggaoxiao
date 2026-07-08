@@ -1,0 +1,14 @@
+path: C:/Users/kalun/Desktop/2025GongChuang_AGV-main/dataset_openimages_ruikang
+train: images/train
+val: images/val
+nc: 9
+names:
+  0: tv
+  1: apple
+  2: clothes
+  3: toothbrush
+  4: ac
+  5: banana
+  6: tissue
+  7: orange
+  8: fridge

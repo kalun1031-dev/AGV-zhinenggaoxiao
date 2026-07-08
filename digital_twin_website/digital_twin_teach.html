@@ -1,0 +1,2032 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGV Digital Twin Teach</title>
+<style>
+:root {
+  --bg: #111312;
+  --panel: #191b1a;
+  --panel-2: #202321;
+  --line: #333833;
+  --text: #f0f2ee;
+  --muted: #9aa29a;
+  --soft: #cfd6ce;
+  --green: #44b26f;
+  --cyan: #4aa6b8;
+  --amber: #d39b34;
+  --red: #d9574f;
+  --track: #262b27;
+  --field: #e6e0d0;
+  --field-line: #b6ad98;
+  --radius: 8px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+  font-size: 13px;
+}
+button, input, select { font: inherit; }
+button {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--cyan); }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--green); border-color: var(--green); color: #07130c; font-weight: 700; }
+button.warn { background: var(--amber); border-color: var(--amber); color: #171006; font-weight: 700; }
+button.danger { background: var(--red); border-color: var(--red); color: #190707; font-weight: 700; }
+button.ghost { background: transparent; }
+button:disabled { opacity: .55; cursor: wait; }
+input, select {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101210;
+  color: var(--text);
+  padding: 0 8px;
+}
+input[type="range"] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--cyan);
+}
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 320px minmax(420px, 1fr) 340px;
+  grid-template-rows: 48px 1fr;
+}
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: #151715;
+}
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand h1 { font-size: 17px; margin: 0; letter-spacing: 0; white-space: nowrap; }
+.brand span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.topstats { display: flex; gap: 14px; align-items: center; color: var(--muted); white-space: nowrap; }
+.status-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--red); }
+.status-dot.on { background: var(--green); }
+.pane {
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.pane.right { border-right: 0; border-left: 1px solid var(--line); }
+.section {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.section h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.row:last-child { margin-bottom: 0; }
+.row > * { flex: 1; min-width: 0; }
+.row .tight { flex: 0 0 auto; }
+.switchline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101210;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.switchline input { min-height: 0; accent-color: var(--green); }
+.hint {
+  min-height: 18px;
+  color: var(--muted);
+  font-family: Consolas, "Microsoft YaHei", monospace;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hint.risk {
+  margin-top: 4px;
+  padding: 6px 8px;
+  min-height: 28px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  border-radius: 6px;
+  background: rgba(255,255,255,.025);
+}
+.hint.risk.ok { color: #c9f3d9; border-left-color: var(--green); }
+.hint.risk.warn { color: #f4d7a3; border-left-color: var(--amber); }
+.hint.risk.bad { color: #ffc3c0; border-left-color: var(--red); }
+.metric {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 6px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.metric b { color: var(--text); font-family: Consolas, monospace; font-weight: 600; }
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kpi {
+  min-height: 54px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #141715;
+  padding: 8px;
+}
+.kpi span { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.kpi b { display: block; color: var(--text); font-family: Consolas, monospace; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-panel {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 5px 8px;
+  color: var(--muted);
+  font-family: Consolas, "Microsoft YaHei", monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 8px 0 10px;
+}
+.link-panel b { color: var(--soft); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wifi-guide {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  background: #101210;
+  padding: 8px;
+  margin: 8px 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.wifi-guide.ok { border-left-color: var(--green); }
+.wifi-guide.warn { border-left-color: var(--amber); }
+.wifi-guide.bad { border-left-color: var(--red); }
+.wifi-guide b { display: block; color: var(--text); margin-bottom: 3px; }
+.wifi-guide code { color: var(--soft); font-family: Consolas, monospace; }
+.wheel-monitor {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.wheel-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #121512;
+  padding: 7px 6px;
+  min-width: 0;
+}
+.wheel-card span { display: block; color: var(--muted); font-size: 11px; }
+.wheel-card b { display: block; color: var(--text); font-family: Consolas, monospace; font-size: 13px; margin-top: 2px; }
+.wheel-card.warn { border-color: rgba(211, 155, 52, .8); box-shadow: inset 0 0 0 1px rgba(211,155,52,.18); }
+.canvas-wrap {
+  position: relative;
+  min-height: 0;
+  background: #121611;
+  overflow: hidden;
+}
+#fieldCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hud {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.chip {
+  background: rgba(17, 19, 18, .86);
+  border: 1px solid rgba(240, 242, 238, .16);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--soft);
+  font-family: Consolas, monospace;
+}
+.target-box {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 290px;
+  background: rgba(25, 27, 26, .92);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+}
+.layerbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.layerbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 7px;
+  background: rgba(16,18,16,.78);
+}
+.layerbar input { min-height: 0; width: auto; }
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 54px);
+  grid-template-rows: repeat(3, 42px);
+  gap: 6px;
+  justify-content: center;
+}
+.dpad button { min-height: 42px; font-weight: 700; }
+.span2 { grid-column: span 2; }
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.mini-grid button { min-height: 30px; }
+.slider-line {
+  display: grid;
+  grid-template-columns: 54px 1fr 58px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.slider-line label { color: var(--muted); }
+.slider-line output { color: var(--text); font-family: Consolas, monospace; text-align: right; }
+.arm-line {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 72px 58px;
+  gap: 7px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.arm-line label { color: var(--soft); font-weight: 700; }
+.arm-line input[type="number"] { padding: 0 6px; font-family: Consolas, monospace; }
+.arm-line output { color: var(--muted); font-family: Consolas, monospace; text-align: right; }
+.arm-status {
+  min-height: 28px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  background: #101210;
+  color: var(--soft);
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.arm-status.warn { border-left-color: var(--amber); color: #f4d7a3; }
+.arm-status.ok { border-left-color: var(--green); color: #c9f3d9; }
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.step {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  padding: 9px;
+}
+.step.active { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+.step-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 5px; }
+.step-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-detail { color: var(--muted); font-family: Consolas, monospace; font-size: 12px; line-height: 1.45; }
+.teach-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0;
+}
+.teach-pill {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101210;
+  padding: 7px;
+  min-width: 0;
+}
+.teach-pill span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.teach-pill b {
+  display: block;
+  margin-top: 3px;
+  color: var(--text);
+  font-family: Consolas, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.teach-advice {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  background: #141715;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 7px 8px;
+  margin-bottom: 8px;
+}
+.teach-advice.warn { border-left-color: var(--amber); }
+.teach-advice.bad { border-left-color: var(--red); }
+.events {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow: auto;
+}
+.command-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 145px;
+  overflow: auto;
+  margin-bottom: 10px;
+}
+.command-row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101210;
+  padding: 6px 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.command-row b { color: var(--text); font-family: Consolas, monospace; font-weight: 600; }
+.command-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.command-row em { color: var(--muted); font-style: normal; font-family: Consolas, monospace; }
+.event {
+  border-left: 3px solid var(--cyan);
+  background: #141715;
+  padding: 6px 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.event.warn { border-color: var(--amber); }
+.event.error { border-color: var(--red); }
+.diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.diag-item {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  background: #141715;
+  padding: 7px 8px;
+  color: var(--soft);
+  line-height: 1.4;
+}
+.diag-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 4px;
+  background: var(--cyan);
+}
+.diag-item.ok i { background: var(--green); }
+.diag-item.warn i { background: var(--amber); }
+.diag-item.bad i { background: var(--red); }
+.diag-item.ok { border-left-color: var(--green); background: linear-gradient(90deg, rgba(68,178,111,.08), #141715 38%); }
+.diag-item.warn { border-left-color: var(--amber); background: linear-gradient(90deg, rgba(211,155,52,.10), #141715 38%); }
+.diag-item.bad { border-left-color: var(--red); background: linear-gradient(90deg, rgba(217,87,79,.12), #141715 38%); }
+.diag-title { font-weight: 700; color: var(--text); }
+.diag-detail { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.visual-strip {
+  min-height: 126px;
+  background: linear-gradient(90deg, rgba(17,19,18,.18), rgba(17,19,18,.78)), url("/assets/agv-command-visual.png") center/cover no-repeat;
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  display: flex;
+  align-items: flex-end;
+}
+.visual-strip .caption {
+  width: 100%;
+  border: 1px solid rgba(240,242,238,.14);
+  border-radius: var(--radius);
+  background: rgba(12,15,14,.72);
+  padding: 9px 10px;
+}
+.visual-strip b { display: block; color: var(--text); margin-bottom: 4px; }
+.visual-strip span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.empty { color: var(--muted); text-align: center; padding: 24px 8px; border: 1px dashed var(--line); border-radius: var(--radius); }
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 280px 1fr; grid-template-rows: 48px minmax(420px, 1fr) 360px; }
+  .pane.right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  .app { height: auto; min-height: 100%; display: flex; flex-direction: column; }
+  .pane { border-right: 0; max-height: none; overflow: visible; }
+  .canvas-wrap { height: 440px; }
+  .topbar { min-height: 54px; align-items: flex-start; flex-direction: column; padding: 8px 12px; }
+  .target-box { position: static; width: auto; margin: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>AGV 数字孪生示教系统</h1>
+      <span>Digital Twin Teach Pendant</span>
+    </div>
+    <div class="topstats">
+      <span><i id="connDot" class="status-dot"></i><span id="modeText">SIM</span></span>
+      <span id="commandText">cmd ready</span>
+      <span id="timeText">--:--:--</span>
+    </div>
+  </header>
+
+  <aside class="pane">
+    <section class="section">
+      <h2>系统</h2>
+      <div class="row">
+        <select id="modeSelect">
+          <option value="sim">仿真</option>
+          <option value="real">真实</option>
+        </select>
+        <button id="applyMode" class="primary">应用</button>
+      </div>
+      <div class="row">
+        <input id="nanoApi" value="http://192.168.9.196:9090" placeholder="http://Nano的HON-WiFi-IP:9090" aria-label="Nano API">
+      </div>
+      <div class="row">
+        <button id="discoverWifi" class="warn">自动检测</button>
+      </div>
+      <div id="discoverText" class="hint">WiFi: 未检测</div>
+      <div class="link-panel">
+        <span>延迟</span><b id="latencyText">-- ms</b>
+        <span>代理</span><b id="proxyText">SIM</b>
+        <span>目标</span><b id="apiText">--</b>
+      </div>
+      <div id="voicePanel" class="wifi-guide warn">
+        <b>语音模块</b>
+        <code id="voiceText">等待 Nano 状态</code>
+      </div>
+      <div class="row">
+        <button id="resetTwin" class="ghost">复位孪生</button>
+        <button id="stopAll" class="danger">停止</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>底盘</h2>
+      <div class="metric">
+        <span>X</span><b id="carX">0</b>
+        <span>Y</span><b id="carY">0</b>
+        <span>航向</span><b id="carH">0</b>
+        <span>状态</span><b id="carMode">idle</b>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="speedInput" type="number" value="420" min="50" max="900" step="10">
+        <input id="rotSpeedInput" type="number" value="55" min="5" max="120" step="5">
+      </div>
+      <label class="switchline" title="W/A/S/D 平移，Q/E 旋转，空格停止">
+        <input id="keyboardDrive" type="checkbox"> 键盘遥控 W/A/S/D Q/E Space
+      </label>
+      <div class="dpad">
+        <span></span><button data-jog="0,1,0">▲</button><span></span>
+        <button data-jog="-1,0,0">◀</button><button id="jogStop" class="danger">■</button><button data-jog="1,0,0">▶</button>
+        <button data-jog="0,0,-1">↺</button><button data-jog="0,-1,0">▼</button><button data-jog="0,0,1">↻</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="wheelSpeed" type="number" value="240" min="40" max="960" step="40" aria-label="Wheel speed">
+        <button id="wheelStop" class="danger tight">轮停</button>
+      </div>
+      <div class="mini-grid">
+        <button data-wheel="1,-1">M1-</button><button data-wheel="1,1">M1+</button>
+        <button data-wheel="2,-1">M2-</button><button data-wheel="2,1">M2+</button>
+        <button data-wheel="3,-1">M3-</button><button data-wheel="3,1">M3+</button>
+        <button data-wheel="4,-1">M4-</button><button data-wheel="4,1">M4+</button>
+      </div>
+      <div class="wheel-monitor">
+        <div class="wheel-card" id="wheelCard1"><span>M1</span><b id="wheelVal1">0</b></div>
+        <div class="wheel-card" id="wheelCard2"><span>M2</span><b id="wheelVal2">0</b></div>
+        <div class="wheel-card" id="wheelCard3"><span>M3</span><b id="wheelVal3">0</b></div>
+        <div class="wheel-card" id="wheelCard4"><span>M4</span><b id="wheelVal4">0</b></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="absX" type="number" value="500">
+        <input id="absY" type="number" value="3800">
+        <button id="goAbs" class="primary tight">前往</button>
+      </div>
+      <div class="row">
+        <input id="rotAngle" type="number" value="90">
+        <button id="rotateBtn" class="warn">旋转</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>机械臂</h2>
+      <div id="armStatus" class="arm-status">机械臂: 等待同步</div>
+      <div id="armSliders"></div>
+      <div class="row">
+        <button id="armHome">回零</button>
+        <button id="armApply" class="primary">下发关节</button>
+      </div>
+      <div class="row">
+        <button data-arm-preset="home">预设回零</button>
+        <button data-arm-preset="carry">搬运姿态</button>
+        <button data-arm-preset="pickup">取放姿态</button>
+      </div>
+      <div class="row">
+        <input id="armStep" type="number" value="300" min="10" max="5000" step="10" aria-label="Arm jog step">
+      </div>
+      <div class="mini-grid">
+        <button data-arm-jog="1,-1">J1-</button><button data-arm-jog="1,1">J1+</button>
+        <button data-arm-jog="2,-1">J2-</button><button data-arm-jog="2,1">J2+</button>
+        <button data-arm-jog="3,-1">J3-</button><button data-arm-jog="3,1">J3+</button>
+        <button data-arm-jog="4,-1">J4-</button><button data-arm-jog="4,1">J4+</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>舵机</h2>
+      <div id="servoSliders"></div>
+    </section>
+  </aside>
+
+  <main class="canvas-wrap">
+    <canvas id="fieldCanvas"></canvas>
+    <div class="hud">
+      <div class="chip" id="mouseChip">x -- y --</div>
+      <div class="chip" id="traceChip">trace 0</div>
+    </div>
+    <div class="target-box">
+      <h2 style="margin:0 0 8px;font-size:12px;color:var(--soft);text-transform:uppercase">目标点</h2>
+      <div class="row">
+        <input id="targetX" type="number" value="500">
+        <input id="targetY" type="number" value="3800">
+        <button id="targetGo" class="primary tight">前往</button>
+      </div>
+      <div class="row">
+        <button id="planRoute" class="warn">规划</button>
+        <button id="runRoute" class="primary">下发路线</button>
+      </div>
+      <div id="routeInfo" class="hint">路线: 未规划</div>
+      <div id="routeRisk" class="hint risk">风险: 未评估</div>
+      <div class="row">
+        <select id="navSelect"></select>
+        <button id="navGo" class="tight">导航点</button>
+      </div>
+      <div class="layerbar">
+        <label><input type="checkbox" id="layerGrid" checked> 网格</label>
+        <label><input type="checkbox" id="layerTrace" checked> 轨迹</label>
+        <label><input type="checkbox" id="layerObstacles" checked> 障碍</label>
+        <label><input type="checkbox" id="layerMap" checked> 赛道</label>
+        <label><input type="checkbox" id="layerRoute" checked> 路线</label>
+      </div>
+    </div>
+  </main>
+
+  <aside class="pane right">
+    <section class="visual-strip">
+      <div class="caption">
+        <b>AGV 数字孪生控制台</b>
+        <span>路线规划、轮组诊断、示教记录和 WiFi 控制集中在一个现场调试界面。</span>
+      </div>
+    </section>
+    <section class="section">
+      <h2>示教</h2>
+      <div class="row">
+        <input id="stepName" placeholder="步骤名称">
+        <button id="recordStep" class="primary tight">记录</button>
+      </div>
+      <div class="row">
+        <button id="runTeach" class="primary">运行整套</button>
+        <button id="stepTeach" class="warn">单步</button>
+        <button id="pauseTeach" class="warn">暂停</button>
+        <button id="stopTeach" class="danger">停止</button>
+      </div>
+      <div class="row">
+        <button id="demoTeach" class="tight">生成演示</button>
+        <button id="preflightTeach" class="tight">程序检查</button>
+      </div>
+      <div class="row">
+        <input id="programName" placeholder="程序名">
+        <button id="saveProgram">保存程序</button>
+      </div>
+      <div class="row">
+        <select id="programSelect"></select>
+        <button id="loadProgram">加载程序</button>
+        <button id="clearSteps" class="ghost tight">清空</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><span>步骤</span><b id="teachStepCount">0</b></div>
+        <div class="kpi"><span>运行</span><b id="teachRunState">idle</b></div>
+      </div>
+      <div id="teachSummary" class="teach-summary"></div>
+      <div id="teachAdvice" class="teach-advice">示教路径: 暂无步骤</div>
+    </section>
+    <section class="section">
+      <h2>步骤</h2>
+      <div id="stepList" class="steps"></div>
+    </section>
+    <section class="section">
+      <h2>诊断</h2>
+      <div class="row">
+        <button id="exportDiag" class="tight">导出报告</button>
+        <button id="selfCheck" class="warn">底盘自检</button>
+      </div>
+      <div class="row">
+        <button id="preflightCheck" class="primary">安全预检</button>
+        <label class="switchline"><input id="safetyGuard" type="checkbox" checked> 下发前预检</label>
+      </div>
+      <div id="diagList" class="diag-list"></div>
+    </section>
+    <section class="section">
+      <h2>事件</h2>
+      <div id="commandHistory" class="command-history"></div>
+      <div id="events" class="events"></div>
+    </section>
+  </aside>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = "";
+const state = {
+  status: null,
+  field: { width: 5000, height: 4000 },
+  scale: 1,
+  ox: 0,
+  oy: 0,
+  discovering: false,
+  discoverHoldUntil: 0,
+  pollTimer: null,
+  polling: false,
+  jogBusy: false,
+  lastJogAt: 0,
+  lastLatency: 0,
+  commandOk: 0,
+  commandFail: 0,
+  lastCommand: "ready",
+  route: null,
+  routeRunning: false,
+  preflight: null,
+  keyboardDrive: false,
+  lastKeyAt: 0,
+  commandHistory: [],
+  armDirty: false,
+  layers: { grid: true, trace: true, obstacles: true, map: true, route: true }
+};
+const canvas = $("fieldCanvas");
+const ctx = canvas.getContext("2d");
+
+async function apiGet(path) {
+  const res = await fetch(API + path, { cache: "no-store" });
+  return res.json();
+}
+async function apiPost(path, data = {}, timeoutMs = 2600) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(API + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      signal: controller.signal
+    });
+    return res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function showLinkStatus(message, holdMs = 2500) {
+  state.discoverHoldUntil = Date.now() + holdMs;
+  $("discoverText").textContent = message;
+}
+function pushCommandHistory(path, ok, detail = "") {
+  state.commandHistory.unshift({
+    time: new Date().toLocaleTimeString(),
+    path,
+    ok,
+    detail
+  });
+  state.commandHistory = state.commandHistory.slice(0, 8);
+  renderCommandHistory();
+}
+async function commandPost(path, data = {}, options = {}) {
+  const retries = Number(options.retries ?? 0);
+  const timeoutMs = Number(options.timeoutMs ?? 2600);
+  let lastError = "";
+  try {
+    let result = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      result = await apiPost(path, data, timeoutMs);
+      if (result.ok !== false) break;
+      lastError = result.error || "fail";
+      if (attempt < retries) await sleep(55 + attempt * 45);
+    }
+    if (result.ok === false) {
+      state.commandFail++;
+      state.lastCommand = `fail ${path}`;
+      pushCommandHistory(path, false, result.error || "fail");
+      showLinkStatus(`WiFi: 命令失败 ${result.error || "unknown"}`, 6000);
+    } else if (state.status?.system?.mode === "real") {
+      state.commandOk++;
+      state.lastCommand = `sent ${path}`;
+      pushCommandHistory(path, true, "real");
+      showLinkStatus("WiFi: 命令已发送", 1200);
+    } else {
+      state.commandOk++;
+      state.lastCommand = `sim ${path}`;
+      pushCommandHistory(path, true, "sim");
+    }
+    updateCommandText();
+    return result;
+  } catch (err) {
+    state.commandFail++;
+    state.lastCommand = `error ${path}`;
+    pushCommandHistory(path, false, lastError || err.message || "error");
+    updateCommandText();
+    showLinkStatus(`WiFi: 命令异常 ${lastError || err.message || err}`, 6000);
+    return { ok: false, error: String(lastError || err.message || err) };
+  }
+}
+
+async function reliableWheelCommand(path, data = {}) {
+  return commandPost(path, data, { retries: 2, timeoutMs: 1300 });
+}
+
+async function reliableStop() {
+  const paths = ["/api/wheel/stop", "/api/chassis/stop", "/api/wheel/stop"];
+  let result = { ok: true };
+  for (const path of paths) {
+    result = await commandPost(path, {}, { retries: 1, timeoutMs: 1000 });
+    await sleep(35);
+  }
+  return result;
+}
+function renderCommandHistory() {
+  const el = $("commandHistory");
+  if (!el) return;
+  if (!state.commandHistory.length) {
+    el.innerHTML = `<div class="empty" style="padding:12px 8px">暂无命令</div>`;
+    return;
+  }
+  el.innerHTML = state.commandHistory.map(item => `
+    <div class="command-row">
+      <b>${escapeHtml(item.ok ? "OK" : "ERR")}</b>
+      <span>${escapeHtml(item.path)} ${escapeHtml(item.detail || "")}</span>
+      <em>${escapeHtml(item.time)}</em>
+    </div>`).join("");
+}
+function fmt(v, d = 0) { return Number(v || 0).toFixed(d); }
+function updateCommandText() {
+  const el = $("commandText");
+  if (el) el.textContent = `cmd ${state.commandOk}/${state.commandFail} ${state.lastCommand}`;
+}
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+function worldToScreen(x, y) {
+  return { x: state.ox + x * state.scale, y: state.oy + y * state.scale };
+}
+function screenToWorld(x, y) {
+  return { x: (x - state.ox) / state.scale, y: (y - state.oy) / state.scale };
+}
+
+function drawWorldRect(x, y, w, h, fill, stroke, label) {
+  const p = worldToScreen(x, y);
+  const rw = w * state.scale;
+  const rh = h * state.scale;
+  ctx.fillStyle = fill;
+  ctx.fillRect(p.x, p.y, rw, rh);
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(p.x, p.y, rw, rh);
+  }
+  if (label && rw > 34 && rh > 18) {
+    ctx.fillStyle = "rgba(30, 34, 29, .72)";
+    ctx.font = `${Math.max(10, Math.min(14, 12 * state.scale + 7))}px Segoe UI`;
+    ctx.fillText(label, p.x + 7, p.y + 16);
+  }
+}
+
+function drawCompetitionMap(field) {
+  drawWorldRect(220, 3200, 720, 520, "rgba(68, 178, 111, .18)", "rgba(68, 178, 111, .55)", "START");
+  drawWorldRect(3500, 3040, 980, 520, "rgba(211, 155, 52, .20)", "rgba(211, 155, 52, .56)", "A / SUPPLY");
+  drawWorldRect(3480, 360, 960, 540, "rgba(74, 166, 184, .18)", "rgba(74, 166, 184, .58)", "B");
+  drawWorldRect(280, 300, 900, 560, "rgba(217, 87, 79, .13)", "rgba(217, 87, 79, .48)", "C");
+  drawWorldRect(1750, 1460, 900, 800, "rgba(95, 105, 94, .13)", "rgba(95, 105, 94, .42)", "WORK");
+
+  const lane = [
+    [520, 3600], [1200, 2200], [2200, 3300], [3000, 2200], [3900, 3400],
+    [3900, 600], [700, 600], [1200, 2200]
+  ];
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(74, 166, 184, .16)";
+  ctx.lineWidth = Math.max(12, 120 * state.scale);
+  ctx.beginPath();
+  lane.forEach(([x, y], i) => {
+    const p = worldToScreen(x, y);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(74, 166, 184, .72)";
+  ctx.lineWidth = Math.max(2, 12 * state.scale);
+  ctx.setLineDash([18, 12]);
+  ctx.beginPath();
+  lane.forEach(([x, y], i) => {
+    const p = worldToScreen(x, y);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  drawWorldRect(field.width - 560, 1720, 330, 560, "rgba(20, 22, 21, .12)", "rgba(30, 34, 29, .42)", "SHELF");
+}
+
+function draw() {
+  const s = state.status;
+  if (!s) return;
+  const rect = canvas.getBoundingClientRect();
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  const field = s.field || state.field;
+  const pad = 34;
+  state.scale = Math.min((rect.width - pad * 2) / field.width, (rect.height - pad * 2) / field.height);
+  state.ox = (rect.width - field.width * state.scale) / 2;
+  state.oy = (rect.height - field.height * state.scale) / 2;
+
+  ctx.fillStyle = "#e6e0d0";
+  ctx.strokeStyle = "#77705f";
+  ctx.lineWidth = 2;
+  const a = worldToScreen(0, 0);
+  ctx.fillRect(a.x, a.y, field.width * state.scale, field.height * state.scale);
+  ctx.strokeRect(a.x, a.y, field.width * state.scale, field.height * state.scale);
+  if (state.layers.map) drawCompetitionMap(field);
+
+  if (state.layers.grid) {
+    ctx.strokeStyle = "#b8af9a";
+    ctx.lineWidth = 1;
+    const grid = field.grid || 250;
+    for (let x = grid; x < field.width; x += grid) {
+      const p1 = worldToScreen(x, 0), p2 = worldToScreen(x, field.height);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    for (let y = grid; y < field.height; y += grid) {
+      const p1 = worldToScreen(0, y), p2 = worldToScreen(field.width, y);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+  }
+
+  if (state.layers.obstacles) {
+    (s.obstacles || []).forEach(o => {
+      ctx.fillStyle = "rgba(116, 92, 54, .34)";
+      ctx.strokeStyle = "#8f7040";
+      if (o.type === "rect") {
+        const p = worldToScreen(o.x, o.y);
+        ctx.fillRect(p.x, p.y, o.w * state.scale, o.h * state.scale);
+        ctx.strokeRect(p.x, p.y, o.w * state.scale, o.h * state.scale);
+      } else {
+        const p = worldToScreen(o.x, o.y);
+        ctx.beginPath(); ctx.arc(p.x, p.y, o.r * state.scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    });
+  }
+
+  const trace = s.trace || [];
+  if (state.layers.trace && trace.length > 1) {
+    ctx.strokeStyle = "#4aa6b8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    trace.forEach((p, i) => {
+      const q = worldToScreen(p.x, p.y);
+      if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+    });
+    ctx.stroke();
+  }
+
+  if (state.layers.route && state.route?.route?.length > 1) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(17, 19, 18, .55)";
+    ctx.lineWidth = Math.max(7, 24 * state.scale);
+    ctx.beginPath();
+    state.route.route.forEach((p, i) => {
+      const q = worldToScreen(p.x, p.y);
+      if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+    });
+    ctx.stroke();
+    ctx.strokeStyle = "#d39b34";
+    ctx.lineWidth = Math.max(3, 10 * state.scale);
+    ctx.beginPath();
+    state.route.route.forEach((p, i) => {
+      const q = worldToScreen(p.x, p.y);
+      if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+    });
+    ctx.stroke();
+    state.route.route.forEach((p, i) => {
+      const q = worldToScreen(p.x, p.y);
+      ctx.fillStyle = i === 0 ? "#44b26f" : i === state.route.route.length - 1 ? "#d9574f" : "#d39b34";
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, Math.max(4, 12 * state.scale), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  const teachSteps = s.teach?.steps || [];
+  const teachPoints = teachSteps.map(step => step.car).filter(car => Number.isFinite(Number(car?.x)) && Number.isFinite(Number(car?.y)));
+  if (state.layers.route && teachPoints.length > 0) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (teachPoints.length > 1) {
+      ctx.strokeStyle = "rgba(74, 166, 184, .72)";
+      ctx.lineWidth = Math.max(2, 8 * state.scale);
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      teachPoints.forEach((p, i) => {
+        const q = worldToScreen(p.x, p.y);
+        if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    teachPoints.forEach((p, i) => {
+      const q = worldToScreen(p.x, p.y);
+      ctx.fillStyle = "#101210";
+      ctx.strokeStyle = "#4aa6b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, Math.max(6, 14 * state.scale), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f0f2ee";
+      ctx.font = "700 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1), q.x, q.y);
+    });
+    ctx.restore();
+  }
+
+  Object.entries(s.nav_points || {}).forEach(([name, p]) => {
+    const q = worldToScreen(p.x, p.y);
+    ctx.fillStyle = "#2f7d51";
+    ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1b211a";
+    ctx.font = "12px Segoe UI";
+    ctx.fillText(name, q.x + 7, q.y - 7);
+  });
+
+  drawCar(s.car);
+  $("traceChip").textContent = `trace ${trace.length}`;
+}
+
+function roundedRectPath(x, y, w, h, r) {
+  const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+}
+
+function drawCar(car) {
+  const p = worldToScreen(car.x, car.y);
+  const k = state.scale;
+  const bodyW = 360 * k;
+  const bodyH = 250 * k;
+  const joints = state.status?.arm?.joints || [0, 331, 4, 0];
+  const grip = state.status?.servos?.["1"] ?? 215;
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate((car.heading || 0) * Math.PI / 180);
+
+  ctx.fillStyle = "rgba(0, 0, 0, .24)";
+  ctx.beginPath();
+  ctx.ellipse(0, bodyH * .08, bodyW * .55, bodyH * .58, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const wheelW = 92 * k;
+  const wheelH = 32 * k;
+  [[-.34, -.55, -1], [.34, -.55, 1], [-.34, .55, 1], [.34, .55, -1]].forEach(([rx, ry, slant]) => {
+    ctx.save();
+    ctx.translate(rx * bodyW, ry * bodyH);
+    roundedRectPath(-wheelW / 2, -wheelH / 2, wheelW, wheelH, 8 * k);
+    ctx.fillStyle = "#111312";
+    ctx.fill();
+    ctx.strokeStyle = "#30362f";
+    ctx.stroke();
+    ctx.strokeStyle = "#f06b23";
+    ctx.lineWidth = Math.max(1, 3 * k);
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo((-34 + i * 22) * k, slant * -wheelH * .35);
+      ctx.lineTo((-8 + i * 22) * k, slant * wheelH * .35);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  roundedRectPath(-bodyW / 2, -bodyH / 2, bodyW, bodyH, 18 * k);
+  ctx.fillStyle = "#ef5b22";
+  ctx.fill();
+  ctx.strokeStyle = "#511f12";
+  ctx.lineWidth = Math.max(1, 2 * k);
+  ctx.stroke();
+
+  roundedRectPath(-bodyW * .34, -bodyH * .32, bodyW * .62, bodyH * .64, 12 * k);
+  ctx.fillStyle = "#151715";
+  ctx.fill();
+  ctx.strokeStyle = "#3d423b";
+  ctx.stroke();
+
+  ctx.fillStyle = "#2a302a";
+  [-.32, .32].forEach(x => [-.28, .28].forEach(y => {
+    ctx.beginPath();
+    ctx.arc(x * bodyW, y * bodyH, Math.max(2, 8 * k), 0, Math.PI * 2);
+    ctx.fill();
+  }));
+
+  roundedRectPath(-bodyW * .48, bodyH * .10, bodyW * .28, bodyH * .30, 8 * k);
+  ctx.fillStyle = "#252a32";
+  ctx.fill();
+  ctx.strokeStyle = "#0a0d0f";
+  ctx.stroke();
+  roundedRectPath(-bodyW * .455, bodyH * .135, bodyW * .23, bodyH * .22, 5 * k);
+  ctx.fillStyle = "#33485a";
+  ctx.fill();
+  ctx.strokeStyle = "#4aa6b8";
+  ctx.stroke();
+
+  const baseX = bodyW * .08;
+  const armAngle = -0.25 + clampCanvas((joints[1] || 0) / 6000, -0.45, 0.45);
+  const armLen = bodyW * .70;
+  const foreLen = bodyW * .44;
+  ctx.save();
+  ctx.translate(baseX, 0);
+  ctx.fillStyle = "#0f1212";
+  ctx.beginPath();
+  ctx.arc(0, 0, bodyH * .18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#444c43";
+  ctx.stroke();
+  ctx.rotate(armAngle);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#f4f0e7";
+  ctx.lineWidth = Math.max(6, 38 * k);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(armLen, 0);
+  ctx.stroke();
+  ctx.strokeStyle = "#f06b23";
+  ctx.lineWidth = Math.max(4, 24 * k);
+  ctx.beginPath();
+  ctx.moveTo(armLen * .72, 0);
+  ctx.lineTo(armLen + foreLen, 0);
+  ctx.stroke();
+  ctx.translate(armLen + foreLen, 0);
+  const open = Math.max(14, (300 - grip) * .12) * k;
+  ctx.strokeStyle = "#ff5a19";
+  ctx.lineWidth = Math.max(3, 16 * k);
+  ctx.beginPath();
+  ctx.moveTo(0, -open);
+  ctx.lineTo(70 * k, -open);
+  ctx.moveTo(0, open);
+  ctx.lineTo(70 * k, open);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = "#44b26f";
+  ctx.beginPath();
+  ctx.moveTo(bodyW / 2 + 38 * k, 0);
+  ctx.lineTo(bodyW / 2 - 18 * k, -32 * k);
+  ctx.lineTo(bodyW / 2 - 18 * k, 32 * k);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#111312";
+  ctx.font = "12px Consolas";
+  ctx.fillText(`${fmt(car.x)}, ${fmt(car.y)}`, p.x + 12, p.y + 18);
+}
+
+function clampCanvas(value, lo, hi) {
+  return Math.max(lo, Math.min(hi, value));
+}
+
+canvas.addEventListener("mousemove", e => {
+  const r = canvas.getBoundingClientRect();
+  const p = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+  $("mouseChip").textContent = `x ${fmt(p.x)} y ${fmt(p.y)}`;
+});
+canvas.addEventListener("click", e => {
+  const r = canvas.getBoundingClientRect();
+  const p = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+  $("targetX").value = Math.round(p.x);
+  $("targetY").value = Math.round(p.y);
+});
+
+function setupSliders() {
+  const arm = $("armSliders");
+  arm.innerHTML = [1,2,3,4].map((n, i) => `
+    <div class="arm-line">
+      <label>J${n}</label>
+      <input id="joint${i}" type="range" min="-6000" max="6000" step="10" value="${i === 1 ? 331 : i === 2 ? 4 : 0}">
+      <input id="jointNum${i}" type="number" min="-6000" max="6000" step="10" value="${i === 1 ? 331 : i === 2 ? 4 : 0}">
+      <output id="jointOut${i}">--</output>
+    </div>`).join("");
+  [0,1,2,3].forEach(i => {
+    const input = $(`joint${i}`);
+    const num = $(`jointNum${i}`);
+    const syncFromSlider = () => {
+      num.value = input.value;
+      state.armDirty = true;
+      updateArmStatus("机械臂: 有未下发关节值", "warn");
+    };
+    const syncFromNumber = () => {
+      const value = clampCanvas(Number(num.value || 0), -6000, 6000);
+      num.value = Math.round(value / 10) * 10;
+      input.value = num.value;
+      state.armDirty = true;
+      updateArmStatus("机械臂: 有未下发关节值", "warn");
+    };
+    input.addEventListener("input", syncFromSlider);
+    num.addEventListener("input", syncFromNumber);
+  });
+  const servo = $("servoSliders");
+  const names = ["夹爪", "相机", "料盘3", "料盘4"];
+  servo.innerHTML = names.map((name, i) => `
+    <div class="slider-line">
+      <label>${name}</label>
+      <input id="servo${i + 1}" type="range" min="0" max="300" step="1" value="${[215,181,268,210][i]}">
+      <output id="servoOut${i + 1}">0</output>
+    </div>`).join("");
+  [1,2,3,4].forEach(addr => {
+    const input = $(`servo${addr}`), out = $(`servoOut${addr}`);
+    const sync = () => out.textContent = input.value;
+    input.addEventListener("input", sync);
+    input.addEventListener("change", () => commandPost("/api/servo", { addr, angle: Number(input.value) }));
+    sync();
+  });
+}
+
+function updateArmStatus(message, level = "") {
+  const el = $("armStatus");
+  if (!el) return;
+  el.classList.remove("ok", "warn");
+  if (level) el.classList.add(level);
+  el.textContent = message;
+}
+
+function currentArmDraft() {
+  return [0,1,2,3].map(i => Number($(`jointNum${i}`)?.value || $(`joint${i}`)?.value || 0));
+}
+
+function setArmDraft(joints, markDirty = true) {
+  [0,1,2,3].forEach(i => {
+    const value = Math.round(clampCanvas(Number(joints[i] || 0), -6000, 6000) / 10) * 10;
+    const range = $(`joint${i}`);
+    const num = $(`jointNum${i}`);
+    if (range) range.value = value;
+    if (num) num.value = value;
+  });
+  state.armDirty = markDirty;
+  updateArmStatus(markDirty ? "机械臂: 已载入待下发姿态" : "机械臂: 已同步当前姿态", markDirty ? "warn" : "ok");
+}
+
+async function applyArmDraft() {
+  const joints = currentArmDraft();
+  updateArmStatus("机械臂: 下发中", "warn");
+  const result = await commandPost("/api/arm/movej", { joints });
+  if (result.ok === false) {
+    updateArmStatus(`机械臂: 下发失败 ${result.error || ""}`, "warn");
+  } else {
+    state.armDirty = false;
+    updateArmStatus("机械臂: 已下发", "ok");
+  }
+}
+
+function applyArmPreset(name) {
+  const presets = {
+    home: [0, 331, 4, 0],
+    carry: [0, 1200, -800, 0],
+    pickup: [900, 2100, -1450, 320]
+  };
+  setArmDraft(presets[name] || presets.home, true);
+}
+
+function wireControls() {
+  $("applyMode").onclick = () => apiPost("/api/system/mode", {
+    mode: $("modeSelect").value,
+    nano_api: $("nanoApi").value
+  });
+  $("discoverWifi").onclick = async () => {
+    const btn = $("discoverWifi");
+    const text = $("discoverText");
+    state.discovering = true;
+    btn.disabled = true;
+    text.textContent = "WiFi: 扫描同一局域网 9090";
+    try {
+      const result = await apiPost("/api/system/discover", { port: 9090, timeout: 0.8 });
+      if (result.ok) {
+        $("nanoApi").value = result.selected;
+        $("modeSelect").value = "real";
+        text.textContent = `WiFi: 已连接 ${result.selected}`;
+        await loop();
+      } else {
+        state.discoverHoldUntil = Date.now() + 5000;
+        text.textContent = `WiFi: 未找到，已扫 ${result.scanned || 0} 个地址`;
+      }
+    } catch (err) {
+      state.discoverHoldUntil = Date.now() + 5000;
+      text.textContent = `WiFi: 检测失败 ${err.message || err}`;
+    } finally {
+      state.discovering = false;
+      btn.disabled = false;
+    }
+  };
+  $("resetTwin").onclick = () => apiPost("/api/system/reset");
+  $("stopAll").onclick = reliableStop;
+  $("jogStop").onclick = reliableStop;
+  document.querySelectorAll("[data-jog]").forEach(btn => {
+    btn.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      sendJog(btn.dataset.jog);
+    });
+  });
+  document.querySelectorAll("[data-wheel]").forEach(btn => {
+    btn.addEventListener("pointerdown", async event => {
+      event.preventDefault();
+      const [motor, direction] = btn.dataset.wheel.split(",").map(Number);
+      await reliableWheelCommand("/api/wheel/jog", {
+        motor,
+        direction,
+        speed: Number($("wheelSpeed").value)
+      });
+    });
+  });
+  $("wheelStop").onclick = reliableStop;
+  $("goAbs").onclick = () => commandPost("/api/chassis/move", {
+    mode: "absolute", x: Number($("absX").value), y: Number($("absY").value), time: 1200
+  });
+  $("targetGo").onclick = () => commandPost("/api/chassis/move", {
+    mode: "absolute", x: Number($("targetX").value), y: Number($("targetY").value), time: 1200
+  });
+  $("planRoute").onclick = planRoute;
+  $("runRoute").onclick = runRoute;
+  $("rotateBtn").onclick = () => commandPost("/api/chassis/rotate", {
+    angle: Number($("rotAngle").value), speed: Number($("rotSpeedInput").value)
+  });
+  $("navGo").onclick = () => {
+    const p = state.status?.nav_points?.[$("navSelect").value];
+    if (p) commandPost("/api/chassis/move", { mode: "absolute", x: p.x, y: p.y, time: 1200 });
+  };
+  $("armApply").onclick = applyArmDraft;
+  $("armHome").onclick = async () => {
+    setArmDraft([0, 331, 4, 0], true);
+    await applyArmDraft();
+  };
+  document.querySelectorAll("[data-arm-preset]").forEach(btn => {
+    btn.onclick = () => applyArmPreset(btn.dataset.armPreset);
+  });
+  document.querySelectorAll("[data-arm-jog]").forEach(btn => {
+    btn.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      const [joint, direction] = btn.dataset.armJog.split(",").map(Number);
+      commandPost("/api/arm/jog_rel", {
+        joint,
+        direction,
+        steps: Number($("armStep").value)
+      });
+      state.armDirty = false;
+      updateArmStatus(`机械臂: J${joint}${direction > 0 ? "+" : "-"} 点动`, "ok");
+    });
+  });
+  $("recordStep").onclick = async () => { await apiPost("/api/teach/record", { name: $("stepName").value }); await refreshTeach(); };
+  $("runTeach").onclick = runTeachProgram;
+  $("stepTeach").onclick = () => runTeachStep();
+  $("pauseTeach").onclick = () => apiPost("/api/teach/pause");
+  $("stopTeach").onclick = () => apiPost("/api/teach/stop");
+  $("demoTeach").onclick = createDemoTeach;
+  $("preflightTeach").onclick = runPreflight;
+  $("clearSteps").onclick = async () => { await apiPost("/api/teach/clear"); await refreshTeach(); };
+  $("saveProgram").onclick = async () => { await apiPost("/api/teach/save", { name: $("programName").value || "program" }); await refreshPrograms(); };
+  $("loadProgram").onclick = async () => { await apiPost("/api/teach/load", { name: $("programSelect").value }); await refreshTeach(); };
+  $("exportDiag").onclick = exportDiagnostics;
+  $("selfCheck").onclick = runSelfCheck;
+  $("preflightCheck").onclick = runPreflight;
+  $("safetyGuard").onchange = () => {
+    state.lastCommand = $("safetyGuard").checked ? "safety guard on" : "safety guard off";
+    updateCommandText();
+  };
+  $("keyboardDrive").onchange = () => {
+    state.keyboardDrive = $("keyboardDrive").checked;
+    state.lastCommand = state.keyboardDrive ? "keyboard drive on" : "keyboard drive off";
+    updateCommandText();
+    renderDiagnostics(state.status || {});
+  };
+  [["layerGrid","grid"],["layerTrace","trace"],["layerObstacles","obstacles"],["layerMap","map"],["layerRoute","route"]].forEach(([id, key]) => {
+    const input = $(id);
+    if (!input) return;
+    input.addEventListener("change", () => {
+      state.layers[key] = input.checked;
+      draw();
+    });
+  });
+}
+
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = String(el.tagName || "").toLowerCase();
+  return tag === "input" || tag === "select" || tag === "textarea" || el.isContentEditable;
+}
+
+async function handleKeyboardDrive(event) {
+  if (!state.keyboardDrive || isTypingTarget(document.activeElement)) return;
+  const key = event.key.toLowerCase();
+  const map = {
+    w: "0,1,0",
+    s: "0,-1,0",
+    a: "-1,0,0",
+    d: "1,0,0",
+    q: "0,0,-1",
+    e: "0,0,1"
+  };
+  if (key === " ") {
+    event.preventDefault();
+    await reliableStop();
+    return;
+  }
+  if (!map[key]) return;
+  event.preventDefault();
+  const now = Date.now();
+  if (now - state.lastKeyAt < 110) return;
+  state.lastKeyAt = now;
+  await sendJog(map[key]);
+}
+
+window.addEventListener("keydown", handleKeyboardDrive);
+
+async function sendJog(raw) {
+  const now = Date.now();
+  if (state.jogBusy || now - state.lastJogAt < 90) return;
+  state.jogBusy = true;
+  state.lastJogAt = now;
+  const [x, y, o] = raw.split(",").map(Number);
+  const speed = Number($("speedInput").value);
+  const rs = Number($("rotSpeedInput").value);
+  try {
+    await commandPost("/api/chassis/jog", { vx: x * speed, vy: y * speed, omega: o * rs, duration: 450 }, { retries: 1, timeoutMs: 1400 });
+  } finally {
+    state.jogBusy = false;
+  }
+}
+
+async function planRoute() {
+  const target = { x: Number($("targetX").value), y: Number($("targetY").value) };
+  $("routeInfo").textContent = "路线: 规划中";
+  $("routeRisk").textContent = "风险: 评估中";
+  const result = await commandPost("/api/chassis/plan", target);
+  if (result.ok) {
+    state.route = result;
+    $("routeInfo").textContent = `路线: ${result.route.length} 点 ${fmt(result.distance)} mm 预计 ${fmt(result.eta, 1)} s`;
+    renderRouteRisk(result.risk);
+    state.lastCommand = "route planned";
+    updateCommandText();
+    draw();
+  } else {
+    state.route = null;
+    $("routeInfo").textContent = `路线: 失败 ${result.error || "unknown"}`;
+    $("routeRisk").textContent = "风险: 无可用路线";
+    draw();
+  }
+}
+
+function renderRouteRisk(risk) {
+  const el = $("routeRisk");
+  if (!el) return;
+  el.classList.remove("ok", "warn", "bad");
+  if (!risk) {
+    el.textContent = "风险: 未评估";
+    return;
+  }
+  el.classList.add(risk.level === "bad" ? "bad" : risk.level === "warn" ? "warn" : "ok");
+  const prefix = risk.level === "bad" ? "高风险" : risk.level === "warn" ? "注意" : "安全";
+  const nearest = Number.isFinite(Number(risk.nearest)) ? `，最近障碍 ${fmt(risk.nearest)} mm` : "";
+  el.textContent = `风险: ${prefix}，${risk.message || "已评估"}${nearest}`;
+}
+
+function calculateReadiness(s) {
+  const sys = s.system || {};
+  const car = s.car || {};
+  const rotSpeed = Number($("rotSpeedInput").value || 0);
+  let score = 100;
+  const notes = [];
+  if (sys.mode === "real" && !sys.proxy_online) {
+    score -= 35;
+    notes.push("WiFi 未连通");
+  }
+  if (state.commandFail > 0) {
+    score -= Math.min(25, state.commandFail * 5);
+    notes.push("存在失败命令");
+  }
+  if (rotSpeed < 20) {
+    score -= 10;
+    notes.push("旋转速度偏低");
+  }
+  if (state.route?.risk?.level === "bad") {
+    score -= 25;
+    notes.push("路线高风险");
+  } else if (state.route?.risk?.level === "warn") {
+    score -= 10;
+    notes.push("路线需低速");
+  }
+  if (Math.abs(Number(car.omega || 0)) < 1 && sys.mode === "real") {
+    score -= 8;
+    notes.push("暂无旋转反馈");
+  }
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const level = score >= 82 ? "ok" : score >= 58 ? "warn" : "bad";
+  return { score, level, notes: notes.length ? notes.join("；") : "现场状态可执行" };
+}
+
+function buildPreflight(s) {
+  const teach = s.teach || { steps: [] };
+  const readiness = calculateReadiness(s);
+  const sys = s.system || {};
+  const rotSpeed = Number($("rotSpeedInput").value || 0);
+  const checks = [
+    {
+      level: sys.mode === "sim" || sys.proxy_online ? "ok" : "bad",
+      title: "WiFi/Nano",
+      detail: sys.mode === "sim" ? "仿真模式可执行" : sys.proxy_online ? `已连接 ${sys.nano_api || ""}` : sys.proxy_error || "真实模式未连通"
+    },
+    {
+      level: state.route?.risk?.level || "warn",
+      title: "路线风险",
+      detail: state.route?.risk ? `${state.route.risk.message}，最近障碍 ${fmt(state.route.risk.nearest)} mm` : "尚未规划路线，建议先规划再下发"
+    },
+    {
+      level: rotSpeed >= 20 ? "ok" : "warn",
+      title: "旋转参数",
+      detail: rotSpeed >= 20 ? `旋转速度 ${rotSpeed}` : "旋转速度偏低，真实底盘可能启动困难"
+    },
+    {
+      level: state.commandFail ? "warn" : "ok",
+      title: "命令历史",
+      detail: state.commandFail ? `已有 ${state.commandFail} 次失败，最近 ${state.lastCommand}` : "未记录失败命令"
+    },
+    {
+      level: teach.steps?.length ? "ok" : "warn",
+      title: "示教步骤",
+      detail: teach.steps?.length ? `已记录 ${teach.steps.length} 步` : "尚未记录示教步骤"
+    }
+  ];
+  const hardStop = checks.some(item => item.level === "bad") || readiness.level === "bad";
+  return { ...readiness, checks, hardStop, at: new Date().toISOString() };
+}
+
+async function runPreflight() {
+  const status = state.status || await apiGet("/api/status");
+  state.preflight = buildPreflight(status);
+  state.lastCommand = `preflight ${state.preflight.score}`;
+  updateCommandText();
+  renderDiagnostics(status);
+  return state.preflight;
+}
+
+async function ensurePreflight(actionName) {
+  if (!$("safetyGuard")?.checked) return true;
+  const status = state.status || await apiGet("/api/status");
+  const preflight = buildPreflight(status);
+  state.preflight = preflight;
+  renderDiagnostics(status);
+  if (preflight.hardStop) {
+    alert(`${actionName}已拦截：${preflight.notes}`);
+    state.lastCommand = "preflight blocked";
+    updateCommandText();
+    return false;
+  }
+  if (preflight.level === "warn") {
+    return confirm(`${actionName}预检提示：${preflight.notes}\n仍要继续吗？`);
+  }
+  return true;
+}
+
+async function runRoute() {
+  if (!state.route?.route?.length) {
+    await planRoute();
+    if (!state.route?.route?.length) return;
+  }
+  const realMode = state.status?.system?.mode === "real";
+  if (!(await ensurePreflight("路线下发"))) return;
+  if (realMode && !confirm("将按规划路线逐段移动底盘，请确认现场安全。继续吗？")) return;
+  const btn = $("runRoute");
+  btn.disabled = true;
+  state.routeRunning = true;
+  try {
+    const points = state.route.route.slice(1);
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      $("routeInfo").textContent = `路线: 执行 ${i + 1}/${points.length} -> ${fmt(p.x)}, ${fmt(p.y)}`;
+      await commandPost("/api/chassis/move", { mode: "absolute", x: p.x, y: p.y, time: 1000 });
+      await sleep(realMode ? 1200 : 260);
+    }
+    $("routeInfo").textContent = "路线: 执行完成";
+  } finally {
+    state.routeRunning = false;
+    btn.disabled = false;
+  }
+}
+
+async function runTeachProgram() {
+  if (!(await ensurePreflight("示教运行"))) return;
+  const result = await apiPost("/api/teach/run", { loop: 1 });
+  if (result.ok === false) {
+    state.commandFail++;
+    state.lastCommand = `teach fail ${result.error || "unknown"}`;
+  } else {
+    state.commandOk++;
+    state.lastCommand = "teach run";
+  }
+  updateCommandText();
+  await refreshTeach();
+}
+
+async function runTeachStep(index = null) {
+  if (!(await ensurePreflight(index === null ? "单步示教" : `执行步骤 ${index + 1}`))) return;
+  const body = index === null ? {} : { index };
+  const result = await apiPost("/api/teach/step", body);
+  if (result.ok === false) {
+    state.commandFail++;
+    state.lastCommand = `step fail ${result.error || "unknown"}`;
+  } else {
+    state.commandOk++;
+    state.lastCommand = `teach step ${Number(result.index ?? index ?? 0) + 1}`;
+  }
+  updateCommandText();
+  await refreshTeach();
+}
+
+async function createDemoTeach() {
+  if (state.status?.system?.mode === "real") {
+    if (!confirm("生成演示会切回仿真模式并清空当前示教步骤，避免误动真实底盘。继续吗？")) return;
+    await apiPost("/api/system/mode", { mode: "sim", nano_api: $("nanoApi").value });
+  } else if (!confirm("将清空当前示教步骤并生成一组演示路径。继续吗？")) {
+    return;
+  }
+  const btn = $("demoTeach");
+  btn.disabled = true;
+  try {
+    await apiPost("/api/teach/clear");
+    const points = [
+      ["起点检查", 500, 3800],
+      ["避障取货位", 1750, 3150],
+      ["中转姿态", 2850, 2150],
+      ["放置区域", 4180, 850]
+    ];
+    for (const [name, x, y] of points) {
+      await commandPost("/api/chassis/move", { mode: "absolute", x, y, time: 500 });
+      await sleep(180);
+      await apiPost("/api/teach/record", { name, wait_ms: 260 });
+    }
+    $("programName").value = "demo_route";
+    state.lastCommand = "demo teach ready";
+    updateCommandText();
+    await refreshTeach();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function exportDiagnostics() {
+  const preflight = state.status ? buildPreflight(state.status) : state.preflight;
+  const payload = {
+    exported_at: new Date().toISOString(),
+    page: "AGV Digital Twin Website",
+    url: location.href,
+    commands: { ok: state.commandOk, fail: state.commandFail, last: state.lastCommand },
+    latency_ms: Math.round(state.lastLatency || 0),
+    route: state.route,
+    preflight,
+    teach_analysis: state.status ? analyzeTeach(state.status.teach || { steps: [] }) : null,
+    safety_guard: Boolean($("safetyGuard")?.checked),
+    keyboard_drive: Boolean(state.keyboardDrive),
+    command_history: state.commandHistory,
+    status: state.status
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  a.href = URL.createObjectURL(blob);
+  a.download = `agv-diagnostics-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  URL.revokeObjectURL(a.href);
+  a.remove();
+  state.lastCommand = "export diagnostics";
+  updateCommandText();
+}
+
+async function runSelfCheck() {
+  const realMode = state.status?.system?.mode === "real";
+  if (realMode && !confirm("底盘自检会依次点动 M1-M4 并执行小角度旋转，请确认车体已架空或周围安全。继续吗？")) return;
+  const btn = $("selfCheck");
+  btn.disabled = true;
+  try {
+    state.lastCommand = "self-check start";
+    updateCommandText();
+    await reliableStop();
+    await sleep(250);
+    for (const motor of [1, 2, 3, 4]) {
+      state.lastCommand = `self-check M${motor}+`;
+      updateCommandText();
+      await reliableWheelCommand("/api/wheel/jog", { motor, direction: 1, speed: Number($("wheelSpeed").value || 240) });
+      await sleep(520);
+      await reliableStop();
+      await sleep(180);
+    }
+    state.lastCommand = "self-check rotate";
+    updateCommandText();
+    await commandPost("/api/chassis/rotate", { angle: 20, speed: Math.max(25, Number($("rotSpeedInput").value || 55)) });
+    await sleep(600);
+    await reliableStop();
+    state.lastCommand = "self-check done";
+    updateCommandText();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function updateStatus(s) {
+  state.status = s;
+  const car = s.car || {};
+  $("carX").textContent = fmt(car.x, 1);
+  $("carY").textContent = fmt(car.y, 1);
+  $("carH").textContent = fmt(car.heading, 1);
+  $("carMode").textContent = car.mode || "idle";
+  $("modeText").textContent = `${(s.system?.mode || "sim").toUpperCase()} ${s.system?.proxy_online ? "ONLINE" : ""}`;
+  $("connDot").classList.toggle("on", s.system?.mode === "sim" || s.system?.proxy_online);
+  $("latencyText").textContent = state.lastLatency ? `${Math.round(state.lastLatency)} ms` : "-- ms";
+  $("proxyText").textContent = s.system?.mode === "sim" ? "SIM" : (s.system?.proxy_online ? "ONLINE" : "OFFLINE");
+  $("apiText").textContent = s.system?.nano_api || "--";
+  $("modeSelect").value = s.system?.mode || "sim";
+  if (s.system?.nano_api && document.activeElement !== $("nanoApi")) $("nanoApi").value = s.system.nano_api;
+  if (!state.discovering && Date.now() > state.discoverHoldUntil) {
+    if (s.system?.mode === "real" && s.system?.proxy_online) {
+      $("discoverText").textContent = `WiFi: 已连接 ${s.system.nano_api}`;
+    } else if (s.system?.mode === "real" && s.system?.proxy_error) {
+      $("discoverText").textContent = `WiFi: ${s.system.proxy_error}`;
+    } else if (s.system?.mode === "sim") {
+      $("discoverText").textContent = "WiFi: 仿真模式";
+    }
+  }
+
+  const nav = $("navSelect");
+  const current = nav.value;
+  nav.innerHTML = Object.keys(s.nav_points || {}).map(k => `<option value="${k}">${k}</option>`).join("");
+  if (current) nav.value = current;
+
+  const joints = s.arm?.joints || [];
+  joints.forEach((v, i) => {
+    const input = $(`joint${i}`);
+    const num = $(`jointNum${i}`);
+    const out = $(`jointOut${i}`);
+    const active = document.activeElement === input || document.activeElement === num;
+    if (out) out.textContent = Math.round(v);
+    if (!state.armDirty && !active) {
+      const value = Math.round(Number(v || 0) / 10) * 10;
+      if (input) input.value = value;
+      if (num) num.value = value;
+    }
+  });
+  if (!state.armDirty) updateArmStatus("机械臂: 已同步当前姿态", "ok");
+  const sv = s.servos || {};
+  ["gripper","camera","tray3","tray4"].forEach((name, i) => {
+    const input = $(`servo${i + 1}`);
+    if (input && document.activeElement !== input && sv[name] !== undefined) {
+      input.value = Math.round(sv[name]);
+      $(`servoOut${i + 1}`).textContent = input.value;
+    }
+  });
+  renderEvents(s.events || []);
+  renderSteps(s.teach || { steps: [] });
+  renderWheelMonitor(s);
+  renderVoiceStatus(s.voice || {});
+  renderDiagnostics(s);
+  updateTeachStats(s.teach || { steps: [] });
+  draw();
+}
+
+function renderVoiceStatus(voice) {
+  const panel = $("voicePanel");
+  const text = $("voiceText");
+  if (!panel || !text) return;
+  panel.classList.remove("ok", "warn", "bad");
+  if (voice.online) {
+    panel.classList.add("ok");
+    const last = voice.last_name || "等待口令";
+    const id = voice.last_id === null || voice.last_id === undefined ? "--" : voice.last_id;
+    text.textContent = `${voice.port || "--"} · ${last} · ID ${id}`;
+  } else if (voice.error) {
+    panel.classList.add("bad");
+    text.textContent = voice.error;
+  } else {
+    panel.classList.add("warn");
+    text.textContent = "voice_agent 未上报";
+  }
+}
+
+function renderWheelMonitor(s) {
+  const wheels = s.wheels || [0, 0, 0, 0];
+  const abs = wheels.map(v => Math.abs(Number(v || 0)));
+  const moving = abs.filter(v => v > 0.5).length;
+  const expectedMoving = s.system?.mode === "real" && moving >= 2;
+  wheels.forEach((v, i) => {
+    const val = $(`wheelVal${i + 1}`);
+    const card = $(`wheelCard${i + 1}`);
+    if (val) val.textContent = fmt(v, 1);
+    if (card) {
+      const suspectWheel = expectedMoving && abs[i] <= 0.5;
+      card.classList.toggle("warn", suspectWheel);
+    }
+  });
+}
+
+function updateTeachStats(teach) {
+  const steps = teach.steps || [];
+  $("teachStepCount").textContent = String(steps.length);
+  $("teachRunState").textContent = teach.running ? `run ${Number(teach.current || 0) + 1}` : "idle";
+  renderTeachAnalysis(teach);
+}
+
+function analyzeTeach(teach) {
+  const steps = teach.steps || [];
+  let distance = 0;
+  let longest = 0;
+  let waitMs = 0;
+  let missingPose = 0;
+  for (let i = 0; i < steps.length; i++) {
+    waitMs += Number(steps[i].wait_ms || 0);
+    const car = steps[i].car || {};
+    if (!Number.isFinite(Number(car.x)) || !Number.isFinite(Number(car.y))) missingPose++;
+    if (i > 0) {
+      const a = steps[i - 1].car || {};
+      const b = steps[i].car || {};
+      if (Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y)) && Number.isFinite(Number(b.x)) && Number.isFinite(Number(b.y))) {
+        const segment = Math.hypot(Number(b.x) - Number(a.x), Number(b.y) - Number(a.y));
+        distance += segment;
+        longest = Math.max(longest, segment);
+      }
+    }
+  }
+  let level = "ok";
+  let advice = steps.length ? "示教路径结构正常，可先仿真运行再切真实模式" : "示教路径: 暂无步骤";
+  if (missingPose) {
+    level = "bad";
+    advice = `有 ${missingPose} 个步骤缺少车体坐标，建议重新记录`;
+  } else if (longest > 1800) {
+    level = "warn";
+    advice = "最长单段距离偏大，建议拆成多个中间步骤降低误差";
+  } else if (steps.length > 0 && steps.length < 2) {
+    level = "warn";
+    advice = "只有 1 个步骤，建议至少记录起点和目标点";
+  }
+  return { steps: steps.length, distance, longest, waitMs, level, advice };
+}
+
+function renderTeachAnalysis(teach) {
+  const analysis = analyzeTeach(teach);
+  const summary = $("teachSummary");
+  const advice = $("teachAdvice");
+  if (summary) {
+    summary.innerHTML = [
+      ["里程", `${fmt(analysis.distance)} mm`],
+      ["最长段", `${fmt(analysis.longest)} mm`],
+      ["等待", `${fmt(analysis.waitMs / 1000, 1)} s`]
+    ].map(([label, value]) => `<div class="teach-pill"><span>${label}</span><b>${value}</b></div>`).join("");
+  }
+  if (advice) {
+    advice.classList.remove("ok", "warn", "bad");
+    advice.classList.add(analysis.level);
+    advice.textContent = analysis.advice;
+  }
+}
+
+function diagItem(level, title, detail) {
+  return `<div class="diag-item ${level}"><i></i><div><div class="diag-title">${escapeHtml(title)}</div><div class="diag-detail">${escapeHtml(detail)}</div></div></div>`;
+}
+
+function renderDiagnostics(s) {
+  const sys = s.system || {};
+  const car = s.car || {};
+  const wheels = s.wheels || [];
+  const rotSpeed = Number($("rotSpeedInput").value || 0);
+  const items = [];
+  const readiness = calculateReadiness(s);
+  items.push([readiness.level, "现场就绪评分", `${readiness.score}/100；${readiness.notes}`]);
+  if (sys.mode === "sim") {
+    items.push(["ok", "仿真链路", "本机孪生正常运行，真实控制未开启"]);
+  } else if (sys.proxy_online) {
+    items.push(["ok", "WiFi 控制", `已连接 ${sys.nano_api || ""}`]);
+  } else {
+    items.push(["bad", "WiFi 控制", sys.proxy_error || "真实模式下未连到 Nano API"]);
+  }
+  if (String(sys.nano_api || "").includes("192.168.137.")) {
+    items.push(["warn", "USB 网段提示", "当前像是 Windows USB 共享网段；拔 USB 后请改用 Nano 在 HON WiFi 下的 IP"]);
+  } else if (sys.mode === "real" && sys.proxy_online) {
+    items.push(["ok", "WiFi 独立连接", "当前不是 192.168.137.x 网段，可进行拔 USB 测试"]);
+  }
+  const voice = s.voice || {};
+  if (voice.online) {
+    const last = voice.last_name || "等待口令";
+    items.push(["ok", "语音模块", `${voice.port || "串口已连接"}；${last}`]);
+  } else if (voice.error) {
+    items.push(["bad", "语音模块", voice.error]);
+  } else {
+    items.push(["warn", "语音模块", "未收到 Nano 语音状态"]);
+  }
+  if (state.commandFail > 0) {
+    items.push(["warn", "命令质量", `成功 ${state.commandOk} 次，失败 ${state.commandFail} 次，最近 ${state.lastCommand}`]);
+  } else {
+    items.push(["ok", "命令质量", `成功 ${state.commandOk} 次，未记录失败`]);
+  }
+  items.push([
+    state.keyboardDrive ? "warn" : "ok",
+    "键盘遥控",
+    state.keyboardDrive ? "已开启：W/A/S/D 平移，Q/E 旋转，空格急停" : "未开启，避免键盘误触"
+  ]);
+  items.push([
+    state.armDirty ? "warn" : "ok",
+    "机械臂下发",
+    state.armDirty ? "存在待下发关节值，请点击“下发关节”" : "关节显示已与当前状态同步"
+  ]);
+  if (sys.mode === "real") {
+    items.push(["warn", "轮组检查", "若某一路轮值长期为 0，检查对应驱动使能、方向和 STEP 线"]);
+  } else {
+    items.push(["ok", "轮组检查", "仿真轮值可用于观察单轮点动指令是否进入页面逻辑"]);
+  }
+  if (state.route?.risk) {
+    const risk = state.route.risk;
+    const level = risk.level === "bad" ? "bad" : risk.level === "warn" ? "warn" : "ok";
+    items.push([level, "路径风险", `${risk.message || "已评估"}，最近障碍 ${fmt(risk.nearest)} mm；${risk.advice || ""}`]);
+  }
+  const teachAnalysis = analyzeTeach(s.teach || { steps: [] });
+  items.push([teachAnalysis.level, "示教路径", `${teachAnalysis.steps} 步，总里程 ${fmt(teachAnalysis.distance)} mm，最长段 ${fmt(teachAnalysis.longest)} mm`]);
+  if (state.preflight?.checks?.length) {
+    state.preflight.checks.forEach(item => {
+      items.push([item.level, `预检-${item.title}`, item.detail]);
+    });
+  }
+  items.push([rotSpeed < 20 ? "warn" : "ok", "旋转速度", rotSpeed < 20 ? "建议不低于 20，低速可能克服不了静摩擦" : `当前 ${rotSpeed}`]);
+  items.push([Math.abs(Number(car.omega || 0)) > 1 ? "ok" : "warn", "旋转反馈", Math.abs(Number(car.omega || 0)) > 1 ? `omega ${fmt(car.omega, 1)}` : "点旋转后观察三轮是否先动，若全不动检查 0x61 链路"]);
+  $("diagList").innerHTML = items.map(([level, title, detail]) => diagItem(level, title, detail)).join("");
+}
+
+function renderSteps(teach) {
+  const list = $("stepList");
+  const steps = teach.steps || [];
+  if (!steps.length) {
+    list.innerHTML = `<div class="empty">暂无步骤</div>`;
+    return;
+  }
+  list.innerHTML = steps.map((step, i) => {
+    const car = step.car || {};
+    const active = i === teach.current && teach.running ? " active" : "";
+    return `<div class="step${active}">
+      <div class="step-head">
+        <div class="step-title">${i + 1}. ${escapeHtml(step.name || "Step")}</div>
+        <div class="row" style="margin:0;flex:0 0 auto">
+          <button class="primary" data-run-step="${i}" style="min-height:26px">执行</button>
+          <button class="ghost" data-del="${i}" style="min-height:26px">删除</button>
+        </div>
+      </div>
+      <div class="step-detail">car ${fmt(car.x)} ${fmt(car.y)} h ${fmt(car.heading, 1)}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-run-step]").forEach(btn => {
+    btn.onclick = async () => { await runTeachStep(Number(btn.dataset.runStep)); };
+  });
+  list.querySelectorAll("[data-del]").forEach(btn => {
+    btn.onclick = async () => { await apiPost("/api/teach/delete", { index: Number(btn.dataset.del) }); await refreshTeach(); };
+  });
+}
+
+function renderEvents(events) {
+  $("events").innerHTML = events.slice(0, 18).map(e => {
+    const cls = e.level === "warn" ? " warn" : e.level === "error" ? " error" : "";
+    const t = new Date(e.time || Date.now()).toLocaleTimeString("zh-CN", { hour12: false });
+    return `<div class="event${cls}">${t} ${escapeHtml(e.message || "")}</div>`;
+  }).join("") || `<div class="empty">暂无事件</div>`;
+}
+
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+async function refreshTeach() {
+  const s = await apiGet("/api/status");
+  updateStatus(s);
+}
+async function refreshPrograms() {
+  const data = await apiGet("/api/teach/programs");
+  const select = $("programSelect");
+  select.innerHTML = (data.programs || []).map(p => `<option value="${p}">${p}</option>`).join("");
+}
+async function loop() {
+  if (state.polling) return;
+  state.polling = true;
+  try {
+    const started = performance.now();
+    const s = await apiGet("/api/status");
+    state.lastLatency = performance.now() - started;
+    updateStatus(s);
+  } catch (e) {
+    $("modeText").textContent = "SERVER LOST";
+    $("connDot").classList.remove("on");
+  } finally {
+    state.polling = false;
+    schedulePoll();
+  }
+}
+
+function schedulePoll() {
+  if (state.pollTimer) clearTimeout(state.pollTimer);
+  const realMode = state.status?.system?.mode === "real";
+  state.pollTimer = setTimeout(loop, realMode ? 520 : 180);
+}
+
+setupSliders();
+wireControls();
+resizeCanvas();
+refreshPrograms();
+setInterval(() => $("timeText").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false }), 1000);
+loop();
+setTimeout(() => {
+  if (!state.discovering && state.status?.system?.mode !== "real") $("discoverWifi").click();
+}, 700);
+</script>
+</body>
+</html>
+
+

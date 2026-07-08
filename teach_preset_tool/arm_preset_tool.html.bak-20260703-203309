@@ -1,0 +1,1049 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AGV 鏈烘鑷傞璁捐緟鍔╁伐鍏?/title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #06111d;
+      --panel: #0b1b2b;
+      --panel2: #102940;
+      --line: #1d4a69;
+      --text: #d8f7ff;
+      --muted: #7bb6ca;
+      --cyan: #19d3ff;
+      --green: #25e36d;
+      --yellow: #ffd33d;
+      --red: #ff443d;
+      --blue: #2f88ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(90deg, rgba(25, 211, 255, .05) 1px, transparent 1px),
+        linear-gradient(rgba(25, 211, 255, .04) 1px, transparent 1px),
+        var(--bg);
+      background-size: 28px 28px;
+      color: var(--text);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+    }
+
+    .app {
+      width: min(1360px, calc(100vw - 28px));
+      margin: 14px auto;
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 12px;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: rgba(7, 22, 36, .86);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0;
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(25, 211, 255, .45);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      background: rgba(8, 24, 39, .9);
+      padding: 12px;
+    }
+
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      color: var(--text);
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    input, select, textarea {
+      min-height: 38px;
+      border: 1px solid #276280;
+      background: #061525;
+      color: var(--text);
+      padding: 7px 9px;
+      font: inherit;
+      outline: none;
+    }
+
+    input[type="number"] { width: 92px; }
+    input[type="text"] { width: 210px; }
+    input[type="range"] { width: 190px; accent-color: var(--cyan); }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    button {
+      min-height: 38px;
+      border: 1px solid #287797;
+      background: #0b2840;
+      color: var(--text);
+      padding: 7px 12px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--cyan); color: white; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .primary { background: #073e60; border-color: var(--cyan); color: #cfffff; }
+    .good { background: #073f27; border-color: var(--green); color: #c9ffd9; }
+    .warn { background: #4a3505; border-color: var(--yellow); color: #fff0ad; }
+    .danger { background: #4a1111; border-color: var(--red); color: #ffd2d2; }
+    .wide { width: 100%; }
+
+    .metric {
+      border: 1px solid #1c5877;
+      background: #061525;
+      padding: 10px;
+      min-height: 70px;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .metric .value {
+      color: var(--green);
+      font-size: 24px;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #6b7280;
+      box-shadow: 0 0 12px rgba(255,255,255,.2);
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+
+    .status-dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 14px rgba(37, 227, 109, .75);
+    }
+
+    .status-dot.bad {
+      background: var(--red);
+      box-shadow: 0 0 14px rgba(255, 68, 61, .75);
+    }
+
+    .pose-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .pose-card {
+      border: 1px solid #23536e;
+      background: #071828;
+      padding: 9px;
+      min-height: 112px;
+    }
+
+    .pose-card strong {
+      color: var(--yellow);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .pose-card code {
+      display: block;
+      color: #b9e9ff;
+      white-space: pre-wrap;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .log {
+      height: 190px;
+      overflow: auto;
+      border: 1px solid #23536e;
+      background: #03101d;
+      padding: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      color: #bcefff;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      header { grid-template-columns: 1fr; }
+      .topbar { justify-content: flex-start; }
+      .grid2, .grid3, .pose-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>AGV 鏈烘鑷傞璁捐緟鍔╁伐鍏?/h1>
+      <div class="topbar">
+        <span><i id="dot" class="status-dot"></i><span id="connText">鏈繛鎺?/span></span>
+        <label>Nano</label>
+        <input id="baseUrl" type="text" value="http://192.168.137.2:9090" />
+        <button id="btnApplyApi">搴旂敤鍦板潃</button>
+        <button class="good" id="btnDiscover">鑷姩鎵弿 WiFi</button>
+        <button class="primary" id="btnConnect">杩炴帴妫€娴?/button>
+        <button class="danger" id="btnStop">鎬ュ仠/鍋滄</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <h2>瀹炴椂鐘舵€?/h2>
+      <div class="grid3">
+        <div class="metric">
+          <div class="label">鏈烘鑷傚叧鑺?/div>
+          <div class="value" id="jointsText">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">澶圭埅瑙掑害</div>
+          <div class="value" id="gripperText">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">搴曠洏浣嶇疆</div>
+          <div class="value" id="carText">-</div>
+        </div>
+      </div>
+
+      <h2 style="margin-top:14px;">XYZ 绉诲姩</h2>
+      <div class="row">
+        <label>X</label><input id="xVal" type="number" value="0" step="1" />
+        <label>Y</label><input id="yVal" type="number" value="175" step="1" />
+        <label>Z</label><input id="zVal" type="number" value="199" step="1" />
+        <label>閫熷害</label><input id="velVal" type="number" value="800" step="50" />
+        <label>步长</label>
+        <select id="xyzStep">
+          <option value="1">1</option>
+          <option value="5" selected>5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+        </select>
+        <button class="primary" id="btnMoveXYZ">移动到 XYZ</button>
+        <button id="btnLoadHomeXYZ">HOME XYZ</button>
+      </div>
+      <div class="row">
+        <button data-nudge="x:-1">X-</button>
+        <button data-nudge="x:1">X+</button>
+        <button data-nudge="y:-1">Y-</button>
+        <button data-nudge="y:1">Y+</button>
+        <button data-nudge="z:-1">Z-</button>
+        <button data-nudge="z:1">Z+</button>
+      </div>
+
+      <h2 style="margin-top:14px;">鍏宠妭鐐瑰姩</h2>
+      <div class="row">
+        <label>J1</label><input id="j1Val" type="number" value="0" step="10" />
+        <label>J2</label><input id="j2Val" type="number" value="331" step="10" />
+        <label>J3</label><input id="j3Val" type="number" value="4" step="10" />
+        <label>J4</label><input id="j4Val" type="number" value="0" step="10" />
+        <button class="primary" id="btnMoveJ">涓嬪彂鍏宠妭</button>
+        <button id="btnHomeJ">鍏宠妭鍥為浂</button>
+      </div>
+      <div class="row">
+        <label>姝ユ暟</label>
+        <select id="jogSteps">
+          <option value="100">100</option>
+          <option value="300" selected>300</option>
+          <option value="600">600</option>
+          <option value="1000">1000</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <button data-jog="1:-1">J1 -</button>
+        <button data-jog="1:1">J1 +</button>
+        <button data-jog="2:-1">J2 -</button>
+        <button data-jog="2:1">J2 +</button>
+        <button data-jog="3:-1">J3 -</button>
+        <button data-jog="3:1">J3 +</button>
+        <button data-jog="4:-1">J4 -</button>
+        <button data-jog="4:1">J4 +</button>
+      </div>
+
+      <h2 style="margin-top:14px;">澶圭埅/鑸垫満</h2>
+      <div class="row">
+        <label>鑸垫満鍦板潃</label>
+        <select id="servoAddr">
+          <option value="1" selected>1 澶圭埅</option>
+          <option value="2">2 鎽勫儚澶?/option>
+          <option value="3">3 鎵樼洏</option>
+          <option value="4">4 鎵樼洏</option>
+        </select>
+        <label>瑙掑害</label>
+        <input id="servoAngle" type="range" min="0" max="180" value="90" />
+        <input id="servoAngleNum" type="number" min="0" max="180" value="90" />
+        <button id="btnServo">鍙戦€佽埖鏈?/button>
+        <button class="good" id="btnOpen">澶圭埅鎵撳紑</button>
+        <button class="warn" id="btnClose">澶圭埅闂悎</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>棰勮濮挎€?/h2>
+      <div class="grid3">
+        <button data-pose="HOME">HOME</button>
+        <button data-pose="SEARCH">SEARCH</button>
+        <button data-pose="PICK_READY">PICK_READY</button>
+        <button data-pose="PICK">PICK</button>
+        <button data-pose="LIFT">LIFT</button>
+        <button data-pose="PLACE">PLACE</button>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <label>鐐逛綅鍚?/label>
+        <input id="pointName" type="text" value="HOME" />
+        <label>绫诲瀷</label>
+        <select id="pointKind">
+          <option value="pose">鏅€氱偣</option>
+          <option value="transition">杩囨浮鐐?/option>
+          <option value="pick">鎶撳彇鐐?/option>
+          <option value="lift">鎶捣鐐?/option>
+          <option value="home">鍥為浂鐐?/option>
+          <option value="place">鏀剧疆鐐?/option>
+        </select>
+        <button class="good" id="btnSavePose">淇濆瓨涓烘柊鐐逛綅</button>
+        <button class="primary" id="btnRunPoints">涓€閿墽琛屾祦绋?/button>
+        <button class="danger" id="btnStopPoints">鍋滄娴佺▼</button>
+        <button id="btnExport">鐢熸垚瀵煎嚭浠ｇ爜</button>
+        <button id="btnDownload">涓嬭浇 JSON</button>
+        <button class="danger" id="btnClear">娓呯┖淇濆瓨</button>
+      </div>
+
+      <div class="hint">
+        鎺ㄨ崘椤哄簭锛氬厛 HOME锛屽啀 SEARCH锛屽啀鍔犲涓繃娓＄偣锛屾渶鍚庢參鎱㈣皟 PICK 鍜?LIFT銆備繚瀛樼殑鏄〉闈㈡湰鍦拌褰曠殑鈥滄渶鍚庝笅鍙戝懡浠ゅ€尖€濓紝涓嶆槸 Nano 杩斿洖鐨勫叧鑺傚弽棣堛€?      </div>
+
+      <div class="pose-list" id="poseList"></div>
+
+      <h2 style="margin-top:14px;">瀵煎嚭浠ｇ爜</h2>
+      <textarea id="exportText" spellcheck="false" placeholder="鐐瑰嚮鈥滅敓鎴愬鍑轰唬鐮佲€?></textarea>
+    </section>
+
+    <section class="panel">
+      <h2>鍔ㄤ綔鏃ュ織</h2>
+      <div class="log" id="log"></div>
+    </section>
+
+    <section class="panel">
+      <h2>瀹夊叏鎻愮ず</h2>
+      <div class="hint">
+        鐜板満璋冭瘯鏃跺厛璁╁す鐖繙绂绘闈㈠拰杞︿綋锛屾瘡娆″彧鐐瑰姩涓€灏忔銆傝皟 PICK 鍓嶅厛鎵撳紑澶圭埅锛岀‘璁ゅ簳鐩樹笉浼氳繍鍔ㄣ€傚彂鐜版柟鍚戜笉瀵癸紝绔嬪埢鐐规€ュ仠/鍋滄銆?      </div>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      baseUrl: document.getElementById("baseUrl"),
+      dot: document.getElementById("dot"),
+      connText: document.getElementById("connText"),
+      jointsText: document.getElementById("jointsText"),
+      gripperText: document.getElementById("gripperText"),
+      carText: document.getElementById("carText"),
+      xVal: document.getElementById("xVal"),
+      yVal: document.getElementById("yVal"),
+      zVal: document.getElementById("zVal"),
+      velVal: document.getElementById("velVal"),
+      xyzStep: document.getElementById("xyzStep"),
+      j1Val: document.getElementById("j1Val"),
+      j2Val: document.getElementById("j2Val"),
+      j3Val: document.getElementById("j3Val"),
+      j4Val: document.getElementById("j4Val"),
+      jogSteps: document.getElementById("jogSteps"),
+      servoAddr: document.getElementById("servoAddr"),
+      servoAngle: document.getElementById("servoAngle"),
+      servoAngleNum: document.getElementById("servoAngleNum"),
+      pointName: document.getElementById("pointName"),
+      pointKind: document.getElementById("pointKind"),
+      poseName: document.getElementById("pointName"),
+      poseList: document.getElementById("poseList"),
+      exportText: document.getElementById("exportText"),
+      log: document.getElementById("log"),
+    };
+
+    const defaultNames = ["HOME", "SEARCH", "PICK_READY", "PICK", "LIFT", "PLACE"];
+    const HOME_JOINTS = [1000, 331, 4, -400];
+    const HOME_SERVO = { 1: 180, 2: 180, 3: 180, 4: 180 };
+    const HOME_XYZ = { x: 0, y: 175, z: 199 };
+    let currentCommand = {
+      commandType: "joints",
+      xyz: { ...HOME_XYZ },
+      joints: HOME_JOINTS.slice(),
+      gripper: HOME_SERVO[1],
+      servo: { ...HOME_SERVO },
+    };
+    let lastStatus = null;
+    let timer = null;
+    let flowRunning = false;
+    let flowStopRequested = false;
+
+    function base() {
+      if (location.protocol === "http:" || location.protocol === "https:") return "";
+      return els.baseUrl.value.replace(/\/+$/, "");
+    }
+
+    function now() {
+      return new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    }
+
+    function log(msg) {
+      els.log.insertAdjacentHTML("afterbegin", `<div>[${now()}] ${escapeHtml(msg)}</div>`);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function api(path, body = null) {
+      const opt = body === null ? {} : {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      };
+      const res = await fetch(base() + path, opt);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `${res.status} ${res.statusText}`);
+      }
+      return data;
+    }
+
+    async function localApi(path, body = null) {
+      const opt = body === null ? {} : {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      };
+      const res = await fetch(path, opt);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `${res.status} ${res.statusText}`);
+      }
+      return data;
+    }
+
+    function setConnected(ok, text) {
+      els.dot.className = "status-dot " + (ok ? "ok" : "bad");
+      els.connText.textContent = text;
+    }
+
+    async function refreshStatus() {
+      try {
+        const data = await api("/api/status");
+        lastStatus = data;
+        const joints = data.arm?.joints || [];
+        const car = data.car || {};
+        const gripper = data.servos?.gripper;
+        els.jointsText.textContent = joints.length ? joints.map(v => Math.round(v)).join(", ") : "-";
+        els.gripperText.textContent = Number.isFinite(gripper) ? `${gripper} deg` : "-";
+        els.carText.textContent = Number.isFinite(car.x) ? `${Math.round(car.x)}, ${Math.round(car.y)}` : "-";
+        setConnected(true, "已连接");
+        return data;
+      } catch (e) {
+        setConnected(false, "杩炴帴澶辫触");
+        throw e;
+      }
+    }
+
+    function loadPresets() {
+      try {
+        const points = JSON.parse(localStorage.getItem("agv_arm_points") || "[]");
+        return Array.isArray(points) ? points : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function savePresets(presets) {
+      localStorage.setItem("agv_arm_points", JSON.stringify(presets, null, 2));
+      renderPoints();
+    }
+
+    function renderPresets() {
+      renderPoints();
+    }
+
+    function getXYZ() {
+      return {
+        x: Number(els.xVal.value),
+        y: Number(els.yVal.value),
+        z: Number(els.zVal.value),
+      };
+    }
+
+    function renderPoints() {
+      const points = loadPresets();
+      els.poseList.innerHTML = "";
+      if (!points.length) {
+        const card = document.createElement("div");
+        card.className = "pose-card";
+        card.innerHTML = `<strong>鏆傛棤鐐逛綅</strong><code>鐐瑰姩鏈烘鑷傚埌鐩爣濮挎€佸悗锛岀偣鍑烩€滀繚瀛樹负鏂扮偣浣嶁€濄€?/code>`;
+        els.poseList.appendChild(card);
+        return;
+      }
+      points.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className = "pose-card";
+        card.innerHTML = `
+          <strong>${idx + 1}. ${escapeHtml(p.name || "POINT")} / ${escapeHtml(p.kind || "pose")} / ${escapeHtml(p.commandType || "joints")}</strong>
+          <code>${escapeHtml(JSON.stringify(p, null, 2))}</code>
+          <div class="row">
+            <button data-load-point="${idx}">杞藉叆</button>
+            <button data-up-point="${idx}">涓婄Щ</button>
+            <button data-down-point="${idx}">涓嬬Щ</button>
+            <button class="danger" data-del-point="${idx}">鍒犻櫎</button>
+          </div>`;
+        els.poseList.appendChild(card);
+      });
+      els.poseList.querySelectorAll("[data-load-point]").forEach(btn => btn.onclick = () => loadPoint(Number(btn.dataset.loadPoint)));
+      els.poseList.querySelectorAll("[data-up-point]").forEach(btn => btn.onclick = () => movePoint(Number(btn.dataset.upPoint), -1));
+      els.poseList.querySelectorAll("[data-down-point]").forEach(btn => btn.onclick = () => movePoint(Number(btn.dataset.downPoint), 1));
+      els.poseList.querySelectorAll("[data-del-point]").forEach(btn => btn.onclick = () => deletePoint(Number(btn.dataset.delPoint)));
+    }
+
+    function getJoints() {
+      return [
+        Number(els.j1Val.value),
+        Number(els.j2Val.value),
+        Number(els.j3Val.value),
+        Number(els.j4Val.value),
+      ];
+    }
+
+    function syncInputsFromCommand() {
+      els.xVal.value = currentCommand.xyz.x;
+      els.yVal.value = currentCommand.xyz.y;
+      els.zVal.value = currentCommand.xyz.z;
+      els.j1Val.value = currentCommand.joints[0];
+      els.j2Val.value = currentCommand.joints[1];
+      els.j3Val.value = currentCommand.joints[2];
+      els.j4Val.value = currentCommand.joints[3];
+      const angle = currentCommand.servo[Number(els.servoAddr.value)] ?? currentCommand.gripper;
+      els.servoAngle.value = angle;
+      els.servoAngleNum.value = angle;
+    }
+
+    function snapshotPoint() {
+      return {
+        name: els.pointName.value.trim() || `POINT_${loadPresets().length + 1}`,
+        kind: els.pointKind.value,
+        commandType: currentCommand.commandType,
+        xyz: { ...currentCommand.xyz },
+        joints: currentCommand.joints.map(Number),
+        gripper: Number(currentCommand.gripper),
+        servo: { ...currentCommand.servo },
+        wait_ms: 400,
+        savedAt: new Date().toISOString(),
+      };
+    }
+
+    function loadPoint(index) {
+      const p = loadPresets()[index];
+      if (!p) return;
+      currentCommand = {
+        commandType: p.commandType || "joints",
+        xyz: p.xyz || { x: 0, y: 175, z: 199 },
+        joints: Array.isArray(p.joints) ? p.joints.slice(0, 4) : HOME_JOINTS.slice(),
+        gripper: Number(p.gripper ?? 90),
+        servo: p.servo || { ...HOME_SERVO, 1: Number(p.gripper ?? HOME_SERVO[1]) },
+      };
+      els.pointName.value = p.name || "POINT";
+      els.pointKind.value = p.kind || "pose";
+      syncInputsFromCommand();
+      log(`宸茶浇鍏ョ偣浣?${index + 1}: ${p.name || "POINT"}`);
+    }
+
+    function movePoint(index, delta) {
+      const points = loadPresets();
+      const next = index + delta;
+      if (next < 0 || next >= points.length) return;
+      [points[index], points[next]] = [points[next], points[index]];
+      savePresets(points);
+    }
+
+    function deletePoint(index) {
+      const points = loadPresets();
+      points.splice(index, 1);
+      savePresets(points);
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function clampServo(angle) {
+      const value = Number(angle);
+      if (!Number.isFinite(value)) return 90;
+      return Math.max(0, Math.min(180, value));
+    }
+
+    async function executePoint(point, index = 0) {
+      if (!point) return;
+      log(`Run point ${index + 1}: ${point.name || "POINT"}`);
+      if (point.commandType === "xyz") {
+        const xyz = point.xyz || { x: 0, y: 175, z: 199 };
+        await api("/api/arm/movetoxyz", {
+          x: Number(xyz.x),
+          y: Number(xyz.y),
+          z: Number(xyz.z),
+          vel: 800,
+          acc: 80,
+        });
+      } else {
+        const joints = Array.isArray(point.joints) ? point.joints.map(Number).slice(0, 4) : HOME_JOINTS.slice();
+        while (joints.length < 4) joints.push(0);
+        await api("/api/arm/movej", { joints });
+      }
+
+      const servoMap = point.servo || {};
+      const entries = Object.entries(servoMap);
+      if (entries.length) {
+        for (const [addrText, angleRaw] of entries) {
+          const addr = Number(addrText);
+          if (!Number.isFinite(addr) || addr < 1 || addr > 4) continue;
+          await api("/api/servo", { addr, angle: clampServo(angleRaw) });
+          await sleep(120);
+        }
+      } else if (point.gripper !== undefined) {
+        await api("/api/servo", { addr: 1, angle: clampServo(point.gripper) });
+      }
+    }
+
+    async function runPointFlow() {
+      if (flowRunning) {
+        log("Flow is already running");
+        return;
+      }
+      const points = loadPresets();
+      if (!points.length) {
+        log("No saved points to run");
+        return;
+      }
+      flowRunning = true;
+      flowStopRequested = false;
+      document.getElementById("btnRunPoints").disabled = true;
+      log(`Start point flow: ${points.length} point(s)`);
+      try {
+        for (let i = 0; i < points.length; i++) {
+          if (flowStopRequested) break;
+          await executePoint(points[i], i);
+          const waitMs = Math.max(0, Number(points[i].wait_ms ?? 400));
+          await sleep(waitMs);
+        }
+        log(flowStopRequested ? "Point flow stopped" : "Point flow done");
+      } catch (e) {
+        log(`Point flow failed: ${e.message}`);
+      } finally {
+        flowRunning = false;
+        document.getElementById("btnRunPoints").disabled = false;
+        refreshStatus().catch(() => {});
+      }
+    }
+
+    async function stopPointFlow() {
+      flowStopRequested = true;
+      log("Stop requested");
+      await Promise.allSettled([
+        api("/api/chassis/stop", {}),
+        api("/api/wheel/stop", {}),
+      ]);
+    }
+
+    async function moveXYZ() {
+      const xyz = getXYZ();
+      const vel = Number(els.velVal.value);
+      await api("/api/arm/movetoxyz", { ...xyz, vel, acc: 80 });
+      currentCommand.commandType = "xyz";
+      currentCommand.xyz = { ...xyz };
+      log(`绉诲姩鍒?XYZ: x=${xyz.x}, y=${xyz.y}, z=${xyz.z}`);
+      setTimeout(() => refreshStatus().catch(() => {}), 350);
+    }
+
+    async function servo(addr, angle) {
+      await api("/api/servo", { addr, angle });
+      currentCommand.servo[addr] = angle;
+      if (addr === 1) currentCommand.gripper = angle;
+      log(`鑸垫満 ${addr} -> ${angle}掳`);
+      setTimeout(() => refreshStatus().catch(() => {}), 250);
+    }
+
+    async function moveJ(joints = null) {
+      const values = joints || getJoints();
+      await api("/api/arm/movej", { joints: values });
+      currentCommand.commandType = "joints";
+      currentCommand.joints = values.map(Number);
+      syncInputsFromCommand();
+      log(`涓嬪彂鍏宠妭: ${values.map(v => Math.round(v)).join(", ")}`);
+      setTimeout(() => refreshStatus().catch(() => {}), 350);
+    }
+
+    function generateExport() {
+      const presets = loadPresets();
+      const poseLines = [];
+      const pulseLines = [];
+      for (const name of defaultNames) {
+        const p = presets[name];
+        if (!p) continue;
+        poseLines.push(`    "${name}": (${p.xyz.x}, ${p.xyz.y}, ${p.xyz.z}),`);
+        if (Array.isArray(p.joints) && p.joints.length >= 3) {
+          pulseLines.push(`    "${name}": [${p.joints.slice(0, 3).map(v => Math.round(v)).join(", ")}],`);
+        }
+      }
+      const gripperOpen = presets.GRIPPER_OPEN?.angle ?? 90;
+      const gripperClose = presets.GRIPPER_CLOSE?.angle ?? 10;
+      const text = [
+        "# 鐢?arm_preset_tool.html 瀵煎嚭",
+        "pose_map = {",
+        ...poseLines,
+        "}",
+        "",
+        "pulse_map = {",
+        ...pulseLines,
+        "}",
+        "",
+        `GRIPPER_OPEN = ${gripperOpen}`,
+        `GRIPPER_CLOSE = ${gripperClose}`,
+        "",
+      ].join("\n");
+      els.exportText.value = text;
+      log("Export generated");
+    }
+
+    function generatePointsExport() {
+      const points = loadPresets();
+      const sequence = points.map((p, idx) => ({
+        index: idx + 1,
+        name: p.name,
+        kind: p.kind,
+        commandType: p.commandType,
+        xyz: p.xyz,
+        joints: p.joints,
+        gripper: p.gripper,
+        servo: p.servo,
+        wait_ms: p.wait_ms ?? 400,
+      }));
+      const poseLines = points.map((p, idx) => `    "${p.name || `POINT_${idx + 1}`}": (${p.xyz.x}, ${p.xyz.y}, ${p.xyz.z}),`);
+      const pulseLines = points.map((p, idx) => `    "${p.name || `POINT_${idx + 1}`}": [${(p.joints || []).slice(0, 4).map(v => Math.round(v)).join(", ")}],`);
+      els.exportText.value = [
+        "# Exported by arm_preset_tool.html",
+        "# Points are command poses recorded by the teach tool, not encoder feedback.",
+        "",
+        "ARM_TEACH_SEQUENCE = ",
+        JSON.stringify(sequence, null, 4),
+        "",
+        "pose_map = {",
+        ...poseLines,
+        "}",
+        "",
+        "pulse_map = {",
+        ...pulseLines,
+        "}",
+        "",
+      ].join("\n");
+      log("Exported point sequence");
+    }
+
+    document.getElementById("btnConnect").addEventListener("click", async () => {
+      try {
+        await refreshStatus();
+        log("Connect OK");
+        clearInterval(timer);
+        timer = setInterval(() => refreshStatus().catch(() => {}), 1500);
+      } catch (e) {
+        log(`杩炴帴妫€娴嬪け璐? ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnApplyApi").addEventListener("click", async () => {
+      try {
+        if (base()) {
+          log("褰撳墠鏄洿鎺ユ墦寮€ HTML锛屽凡浣跨敤杈撳叆妗嗗湴鍧€");
+          await refreshStatus();
+          return;
+        }
+        const result = await localApi("/api/system/set_nano", { nano_api: els.baseUrl.value });
+        els.baseUrl.value = result.nano_api;
+        log(`宸插簲鐢?Nano 鍦板潃: ${result.nano_api}`);
+        await refreshStatus();
+      } catch (e) {
+        log(`搴旂敤鍦板潃澶辫触: ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnDiscover").addEventListener("click", async () => {
+      try {
+        if (base()) {
+          log("鑷姩鎵弿闇€瑕侀€氳繃 start.bat 鍚姩鏈満鍚庣锛屼笉鑳界洿鎺ュ弻鍑?HTML 浣跨敤");
+          return;
+        }
+        setConnected(false, "扫描中");
+        log("Start scanning LAN port 9090");
+        const result = await localApi("/api/system/discover", { port: 9090, timeout: 0.45 });
+        els.baseUrl.value = result.selected;
+        await localApi("/api/system/mode", { mode: "real", nano_api: result.selected });
+        log(`鎵惧埌 Nano: ${result.selected}锛屾壂鎻?${result.scanned} 涓湴鍧€`);
+        await refreshStatus();
+      } catch (e) {
+        setConnected(false, "鎵弿澶辫触");
+        log(`鑷姩鎵弿澶辫触: ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnStop").addEventListener("click", async () => {
+      try {
+        await Promise.allSettled([
+          api("/api/chassis/stop", {}),
+          api("/api/wheel/stop", {}),
+        ]);
+        log("宸插彂閫佹€ュ仠/鍋滄");
+      } catch (e) {
+        log(`鍋滄澶辫触: ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnMoveXYZ").addEventListener("click", () => {
+      moveXYZ().catch(e => log(`XYZ 绉诲姩澶辫触: ${e.message}`));
+    });
+
+    document.getElementById("btnLoadHomeXYZ").addEventListener("click", () => {
+      currentCommand.xyz = { ...HOME_XYZ };
+      currentCommand.commandType = "xyz";
+      syncInputsFromCommand();
+      log("Loaded HOME XYZ");
+    });
+
+    document.getElementById("btnMoveJ").addEventListener("click", () => {
+      moveJ().catch(e => log(`鍏宠妭涓嬪彂澶辫触: ${e.message}`));
+    });
+
+    document.getElementById("btnHomeJ").addEventListener("click", () => {
+      moveJ(HOME_JOINTS.slice())
+        .then(async () => {
+          for (const [addr, angle] of Object.entries(HOME_SERVO)) {
+            await servo(Number(addr), angle);
+          }
+        })
+        .catch(e => log(`鍏宠妭鍥為浂澶辫触: ${e.message}`));
+    });
+
+    document.querySelectorAll("[data-nudge]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const [axis, delta] = btn.dataset.nudge.split(":");
+        const input = els[axis + "Val"];
+        input.value = Number(input.value) + Number(delta) * Number(els.xyzStep.value || 5);
+        moveXYZ().catch(e => log(`寰皟澶辫触: ${e.message}`));
+      });
+    });
+
+    document.querySelectorAll("[data-jog]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const [joint, direction] = btn.dataset.jog.split(":").map(Number);
+        const steps = Number(els.jogSteps.value);
+        try {
+          await api("/api/arm/jog_rel", { joint, direction, steps });
+          currentCommand.commandType = "joints";
+          currentCommand.joints[joint - 1] = Number(currentCommand.joints[joint - 1] || 0) + direction * steps;
+          syncInputsFromCommand();
+          log(`J${joint} 鐐瑰姩 ${direction > 0 ? "+" : "-"}${steps}`);
+          setTimeout(() => refreshStatus().catch(() => {}), 350);
+        } catch (e) {
+          log(`J${joint} 鐐瑰姩澶辫触: ${e.message}`);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-pose]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const name = btn.dataset.pose;
+        try {
+          await api("/api/arm/pose", { name });
+          log(`鎵ц濮挎€?${name}`);
+          setTimeout(() => refreshStatus().catch(() => {}), 500);
+        } catch (e) {
+          log(`鎵ц濮挎€佸け璐? ${e.message}`);
+        }
+      });
+    });
+
+    els.servoAngle.addEventListener("input", () => {
+      els.servoAngleNum.value = els.servoAngle.value;
+    });
+
+    els.servoAngleNum.addEventListener("input", () => {
+      els.servoAngle.value = els.servoAngleNum.value;
+    });
+
+    document.getElementById("btnServo").addEventListener("click", () => {
+      servo(Number(els.servoAddr.value), Number(els.servoAngleNum.value)).catch(e => log(`鑸垫満澶辫触: ${e.message}`));
+    });
+
+    document.getElementById("btnOpen").addEventListener("click", async () => {
+      try {
+        const angle = 90;
+        await servo(1, angle);
+        const presets = loadPresets();
+        presets.GRIPPER_OPEN = { angle, savedAt: new Date().toISOString() };
+        savePresets(presets);
+      } catch (e) {
+        log(`澶圭埅鎵撳紑澶辫触: ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnClose").addEventListener("click", async () => {
+      try {
+        const angle = 10;
+        await servo(1, angle);
+        const presets = loadPresets();
+        presets.GRIPPER_CLOSE = { angle, savedAt: new Date().toISOString() };
+        savePresets(presets);
+      } catch (e) {
+        log(`澶圭埅闂悎澶辫触: ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnSavePose").addEventListener("click", async () => {
+      try {
+        const status = await refreshStatus();
+        const name = els.poseName.value;
+        const presets = loadPresets();
+        presets[name] = {
+          xyz: getXYZ(),
+          joints: status.arm?.joints || [],
+          gripper: status.servos?.gripper ?? Number(els.servoAngleNum.value),
+          savedAt: new Date().toISOString(),
+        };
+        savePresets(presets);
+        log(`宸蹭繚瀛樺Э鎬?${name}`);
+      } catch (e) {
+        log(`淇濆瓨濮挎€佸け璐? ${e.message}`);
+      }
+    });
+
+    document.getElementById("btnSavePose").addEventListener("click", () => {
+      currentCommand.xyz = getXYZ();
+      currentCommand.joints = getJoints();
+      currentCommand.gripper = Number(els.servoAngleNum.value);
+      currentCommand.servo[Number(els.servoAddr.value)] = Number(els.servoAngleNum.value);
+      const points = loadPresets();
+      const point = snapshotPoint();
+      points.push(point);
+      savePresets(points);
+      log(`Saved point: ${point.name}`);
+    });
+
+    document.getElementById("btnRunPoints").addEventListener("click", () => {
+      runPointFlow();
+    });
+
+    document.getElementById("btnStopPoints").addEventListener("click", () => {
+      stopPointFlow().catch(e => log(`Stop failed: ${e.message}`));
+    });
+
+    document.getElementById("btnExport").addEventListener("click", generatePointsExport);
+
+    document.getElementById("btnDownload").addEventListener("click", () => {
+      const presets = loadPresets();
+      const blob = new Blob([JSON.stringify(presets, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "agv_arm_points.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      log("宸蹭笅杞?JSON");
+    });
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      if (!confirm("确定清空所有已保存点位？")) return;
+      localStorage.removeItem("agv_arm_presets");
+      localStorage.removeItem("agv_arm_points");
+      renderPoints();
+      els.exportText.value = "";
+      log("Cleared saved points");
+    });
+
+    syncInputsFromCommand();
+    renderPoints();
+    log("Tool ready");
+    if (!base()) {
+      localApi("/api/local/status").then(s => {
+        if (s.nano_api) els.baseUrl.value = s.nano_api;
+        if (s.online && s.nano_status) {
+          lastStatus = s.nano_status;
+          refreshStatus().catch(() => {});
+        }
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
+

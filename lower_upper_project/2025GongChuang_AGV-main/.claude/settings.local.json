@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Claude_Preview__preview_start",
+      "Bash(rm -rf \"C:/temp_stm32_build\")",
+      "Bash(python \"C:/Users/kalun/Desktop/2025GongChuang_AGV-main/build_fw.py\")"
+    ]
+  }
+}

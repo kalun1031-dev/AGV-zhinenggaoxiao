@@ -1,0 +1,825 @@
+#!/usr/bin/env python3
+"""
+AGV 操控台 — 右侧边栏可切换页面: Tab1 检测 / Tab2 操控
+手动 YOLO检测按钮 → 抓帧 → TRT → ROBOCOM_CLASS_CN 显示
+"""
+import json, time, threading
+from datetime import datetime
+from urllib.request import Request, urlopen
+from urllib.error import URLError
+
+import numpy as np
+import cv2
+
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
+    QGridLayout, QFrame, QTextEdit, QApplication, QSlider, QGroupBox,
+    QProgressBar, QTabWidget, QSpinBox,
+)
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap, QFont, QColor, QPainter, QPen, QCursor
+
+# ═══════════════════════════════════════════════════════════════
+# ROBOCOM 9 类映射 (model.py)
+# ═══════════════════════════════════════════════════════════════
+ROBOCOM_CLASS_CN = {
+    0: "电视机", 1: "苹果", 2: "衣服",
+    3: "牙刷", 4: "空调", 5: "香蕉",
+    6: "卫生纸", 7: "橘子", 8: "冰箱",
+}
+ROBOCOM_CLASS_GROUP = {
+    0: "家电", 1: "水果", 2: "日用品",
+    3: "日用品", 4: "家电", 5: "水果",
+    6: "日用品", 7: "水果", 8: "家电",
+}
+
+# ═══════════════════════════════════════════════════════════════
+# 颜色主题
+# ═══════════════════════════════════════════════════════════════
+C = {
+    "bg": "#0d1117", "bg2": "#161b22", "bg3": "#1c2536", "card": "#1a2332",
+    "border": "#2d4059", "text": "#e6edf3", "text2": "#8b95a5", "text3": "#586070",
+    "cyan": "#00d4ff", "green": "#00e676", "red": "#ff3b30", "red_d": "#cc2a20",
+    "orange": "#ff8c00", "yellow": "#ffd60a", "purple": "#a855f7", "blue": "#3b82f6",
+    "arm": "#ff6b35", "chassis": "#00c853", "servo": "#ffd600",
+}
+FONT = "Microsoft YaHei"
+
+
+def _f(sz=12, w=QFont.Normal):
+    f = QFont(FONT, sz);
+    f.setWeight(w);
+    return f
+
+
+# ═══════════════════════════════════════════════════════════════
+# nano_agent HTTP 客户端
+# ═══════════════════════════════════════════════════════════════
+
+class NanoClient:
+    def __init__(self, host="127.0.0.1", port=9090):
+        self.base = f"http://{host}:{port}";
+        self.ok = False
+
+    def _req(self, method, path, body=None):
+        try:
+            data = json.dumps(body).encode() if body else None
+            req = Request(f"{self.base}{path}", data=data,
+                          headers={"Content-Type": "application/json"})
+            req.method = method
+            with urlopen(req, timeout=3) as r:
+                return json.loads(r.read().decode())
+        except Exception:
+            self.ok = False;
+            return None
+
+    def status(self):
+        return self._req("GET", "/api/status")
+
+    def chassis_rel(self, x, y, t):
+        return self._req("POST", "/api/chassis/rel", {"x": x, "y": y, "t": t})
+
+    def chassis_abs(self, x, y, t):
+        return self._req("POST", "/api/chassis/abs", {"x": x, "y": y, "t": t})
+
+    def chassis_rotate(self, angle, speed=50):
+        return self._req("POST", "/api/chassis/rotate", {"angle": angle, "speed": speed})
+
+    def chassis_stop(self):
+        return self._req("POST", "/api/chassis/stop")
+
+    def wheel_jog(self, motor, dir_, speed=50):
+        return self._req("POST", "/api/wheel/jog", {"motor": motor, "dir": dir_, "speed": speed})
+
+    def wheel_stop(self, motor=0):
+        return self._req("POST", "/api/wheel/stop", {"motor": motor})
+
+    def arm_movej(self, j1, j2, j3, j4=None, velacc="DEFAULT"):
+        body = {"j1": j1, "j2": j2, "j3": j3, "velacc": velacc}
+        if j4 is not None: body["j4"] = j4
+        return self._req("POST", "/api/arm/movej", body)
+
+    def arm_jog_rel(self, joint, direction, steps=50):
+        return self._req("POST", "/api/arm/jog_rel",
+                          {"joint": joint, "direction": direction, "steps": steps})
+
+    def arm_pose(self, name):
+        return self._req("POST", "/api/arm/pose", {"name": name})
+
+    def arm_home(self):
+        return self._req("POST", "/api/arm/home")
+
+    def arm_movetoxyz(self, x, y, z):
+        return self._req("POST", "/api/arm/movetoxyz", {"x": x, "y": y, "z": z})
+
+    def servo_move(self, addr, angle):
+        return self._req("POST", "/api/servo", {"addr": addr, "angle": angle})
+
+
+# ═══════════════════════════════════════════════════════════════
+# 小控件
+# ═══════════════════════════════════════════════════════════════
+
+class Led(QFrame):
+    def __init__(self, size=10, on_c="#00e676", off_c="#ff3b30"):
+        super().__init__()
+        self._on = False;
+        self._c_on = QColor(on_c);
+        self._c_off = QColor(off_c);
+        self.setFixedSize(size, size)
+
+    def set(self, v):
+        self._on = v;
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self);
+        p.setRenderHint(QPainter.Antialiasing)
+        c = self._c_on if self._on else self._c_off
+        g = QColor(c);
+        g.setAlpha(30)
+        p.setBrush(g);
+        p.setPen(Qt.NoPen);
+        p.drawEllipse(self.rect().adjusted(-1, -1, 1, 1))
+        p.setBrush(c);
+        p.drawEllipse(self.rect().adjusted(2, 2, -2, -2));
+        p.end()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 按钮
+# ═══════════════════════════════════════════════════════════════
+
+STYLES = {
+    "primary": """QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #0d7377,stop:1 #087b80);color:#fff;border:1px solid #0a9ba0;border-radius:4px;padding:6px 14px;font-weight:bold;}QPushButton:hover{background:#0d9ea3;}QPushButton:pressed{background:#086b70;}""",
+    "danger": f"""QPushButton{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {C["red"]},stop:1 {C["red_d"]});color:#fff;border:1px solid #ff6666;border-radius:4px;padding:8px 20px;font-weight:bold;}}QPushButton:hover{{background:{C["red"]};}}QPushButton:pressed{{background:{C["red_d"]};}}""",
+    "success": f"""QPushButton{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1b8a3d,stop:1 #147a32);color:#fff;border:1px solid #2ea84f;border-radius:4px;padding:6px 14px;font-weight:bold;}}QPushButton:hover{{background:#219a45;}}QPushButton:pressed{{background:#126a2a;}}""",
+    "ghost": f"""QPushButton{{background:transparent;color:{C["text"]};border:1px solid {C["border"]};border-radius:4px;padding:4px 10px;}}QPushButton:hover{{background:{C["bg3"]};border-color:{C["cyan"]};}}""",
+    "arm": f"""QPushButton{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #cc5630,stop:1 #b34a28);color:#fff;border:1px solid {C["arm"]};border-radius:4px;padding:4px 10px;}}QPushButton:hover{{background:#d66038;}}QPushButton:pressed{{background:#a04020;}}""",
+    "chassis": f"""QPushButton{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1a7a40,stop:1 #146a35);color:#fff;border:1px solid {C["chassis"]};border-radius:4px;padding:4px 12px;}}QPushButton:hover{{background:#208a48;}}QPushButton:pressed{{background:#105a2a;}}""",
+    "yolo": """QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #2a7a3c,stop:1 #1e6a30);color:#fff;border:2px solid #3aaa5c;border-radius:6px;padding:8px 16px;font-weight:bold;font-size:13px;}QPushButton:hover{background:#3a9a4e;border-color:#4aca6c;}QPushButton:pressed{background:#1a5a28;}""",
+}
+
+class Btn(QPushButton):
+    def __init__(self, text, v="primary"):
+        super().__init__(text)
+        self.setCursor(QCursor(Qt.PointingHandCursor));
+        self.setFont(_f(12, QFont.Bold))
+        self.setStyleSheet(STYLES.get(v, STYLES["primary"]))
+
+
+# ═══════════════════════════════════════════════════════════════
+# 日志
+# ═══════════════════════════════════════════════════════════════
+
+class LogP(QTextEdit):
+    def __init__(self):
+        super().__init__()
+        self.setReadOnly(True);
+        self.setMaximumHeight(100)
+        self.setStyleSheet(f"QTextEdit{{background:{C['bg']};color:{C['text2']};font-size:10px;font-family:Consolas,Courier New,monospace;border:1px solid {C['border']};border-radius:4px;padding:4px 6px;}}")
+    def log(self, msg):
+        ts = datetime.now().strftime("%H:%M:%S");
+        self.append(f'<span style="color:{C["text3"]}">[{ts}]</span> {msg}');
+        self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+    def ok(self, msg):
+        ts = datetime.now().strftime("%H:%M:%S");
+        self.append(f'<span style="color:{C["text3"]}">[{ts}]</span> <span style="color:{C["green"]}">✓</span> {msg}');
+        self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+    def err(self, msg):
+        ts = datetime.now().strftime("%H:%M:%S");
+        self.append(f'<span style="color:{C["text3"]}">[{ts}]</span> <span style="color:{C["red"]}">✗</span> {msg}');
+        self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+
+
+# ═══════════════════════════════════════════════════════════════
+# 关节控制
+# ═══════════════════════════════════════════════════════════════
+
+class JointCtrl(QFrame):
+    def __init__(self, name, idx, nano):
+        super().__init__()
+        self.idx = idx;
+        self.nano = nano
+        self.setStyleSheet(f"background:{C['bg3']};border-radius:4px;")
+        l = QHBoxLayout(self);
+        l.setContentsMargins(8, 4, 8, 4);
+        l.setSpacing(6)
+        self.ln = QLabel(name);
+        self.ln.setFixedWidth(30);
+        self.ln.setStyleSheet(f"color:{C['arm']};font-size:11px;font-weight:bold;")
+        self.bar = QProgressBar();
+        self.bar.setRange(0, 5000);
+        self.bar.setFixedHeight(8);
+        self.bar.setTextVisible(False)
+        self.bar.setStyleSheet(f"QProgressBar{{background:{C['bg']};border:none;border-radius:4px;}}QProgressBar::chunk{{background:{C['arm']};border-radius:4px;}}")
+        self.lv = QLabel("--");
+        self.lv.setFixedWidth(50);
+        self.lv.setStyleSheet(f"color:{C['text']};font-size:10px;");
+        self.lv.setAlignment(Qt.AlignRight)
+        def mk(s, d):
+            b = QPushButton(s);
+            b.setFixedSize(28,28);
+            b.setStyleSheet(f"QPushButton{{background:{C['bg']};color:{C['arm']};border:1px solid {C['arm']};border-radius:14px;font-size:16px;font-weight:bold;}}QPushButton:hover{{background:{C['bg3']};}}");
+            b.clicked.connect(lambda: self._jog(d));
+            return b
+        self.sp = QSpinBox();
+        self.sp.setRange(1,500);
+        self.sp.setValue(50);
+        self.sp.setFixedWidth(48);
+        self.sp.setStyleSheet(f"QSpinBox{{background:{C['bg']};color:{C['text']};border:1px solid {C['border']};border-radius:3px;padding:0 2px;font-size:10px;}}")
+        l.addWidget(self.ln);
+        l.addWidget(self.bar,1);
+        l.addWidget(self.lv);
+        l.addWidget(self.sp);
+        l.addWidget(mk("−",-1));
+        l.addWidget(mk("+",1))
+    def _jog(self, d):
+        threading.Thread(target=self.nano.arm_jog_rel, args=(self.idx, d, self.sp.value()), daemon=True).start()
+    def set_val(self, v):
+        self.bar.setValue(int(v));
+        self.lv.setText(str(int(v)))
+
+
+# ═══════════════════════════════════════════════════════════════
+# 舵机滑块
+# ═══════════════════════════════════════════════════════════════
+
+class SvoSlider(QFrame):
+    def __init__(self, name, addr, nano, mn=0, mx=180, dflt=90):
+        super().__init__()
+        self.addr = addr;
+        self.nano = nano;
+        self._busy = False
+        self.setStyleSheet(f"background:{C['bg3']};border-radius:4px;")
+        l = QHBoxLayout(self);
+        l.setContentsMargins(8,6,8,6);
+        l.setSpacing(8)
+        self.ln = QLabel(name);
+        self.ln.setFixedWidth(40);
+        self.ln.setStyleSheet(f"color:{C['text2']};font-size:11px;")
+        self.sl = QSlider(Qt.Horizontal);
+        self.sl.setRange(mn, mx);
+        self.sl.setValue(dflt)
+        self.sl.setStyleSheet(f"QSlider::groove:horizontal{{background:{C['bg']};height:6px;border-radius:3px;}}QSlider::handle:horizontal{{background:qlineargradient(x:0,y:0,x:0,y:1,stop:0 {C['servo']},stop:1 #e6c200);width:16px;margin:-5px 0;border-radius:8px;}}QSlider::sub-page:horizontal{{background:qlineargradient(x:0,y:0,x:1,y:0,stop:0 {C['servo']},stop:1 {C['orange']});border-radius:3px;}}")
+        self.sl.valueChanged.connect(self._chg)
+        self.lv = QLabel(f"{dflt}°");
+        self.lv.setFixedWidth(36);
+        self.lv.setStyleSheet(f"color:{C['text']};font-size:11px;");
+        self.lv.setAlignment(Qt.AlignRight)
+        l.addWidget(self.ln);
+        l.addWidget(self.sl,1);
+        l.addWidget(self.lv)
+    def _chg(self, v):
+        self.lv.setText(f"{v}°")
+        if not self._busy:
+            self._busy = True;
+            threading.Thread(target=lambda: (self.nano.servo_move(self.addr, v), setattr(self, '_busy', False)), daemon=True).start()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 底盘方向键
+# ═══════════════════════════════════════════════════════════════
+
+class ChassisPad(QFrame):
+    def __init__(self, nano):
+        super().__init__()
+        self.nano = nano
+        self.setStyleSheet(f"background:{C['bg3']};border-radius:6px;")
+        l = QVBoxLayout(self);
+        l.setContentsMargins(8,6,8,6);
+        l.setSpacing(4)
+        sr = QHBoxLayout();
+        sr.addWidget(QLabel("速度:"))
+        self.ss = QSlider(Qt.Horizontal);
+        self.ss.setRange(10,100);
+        self.ss.setValue(50)
+        self.ss.setStyleSheet("QSlider::groove:horizontal{background:#1a1a2e;height:4px;border-radius:2px;}QSlider::handle:horizontal{background:#00c853;width:14px;margin:-5px 0;border-radius:7px;}QSlider::sub-page:horizontal{background:#00c853;border-radius:2px;}")
+        self.slbl = QLabel("50%");
+        self.slbl.setFixedWidth(32);
+        self.slbl.setStyleSheet(f"color:{C['chassis']};font-size:11px;");
+        self.ss.valueChanged.connect(lambda v: self.slbl.setText(f"{v}%"))
+        sr.addWidget(self.ss,1);
+        sr.addWidget(self.slbl);
+        l.addLayout(sr)
+        g = QGridLayout();
+        g.setSpacing(4)
+        def d_btn(t, r, c, dx, dy):
+            b = QPushButton(t);
+            b.setFixedSize(44,44);
+            b.setStyleSheet(f"QPushButton{{background:{C['bg']};color:{C['chassis']};border:2px solid {C['chassis']};border-radius:22px;font-size:20px;font-weight:bold;}}QPushButton:hover{{background:{C['bg2']};}}QPushButton:pressed{{background:#1a5a30;}}");
+            b.pressed.connect(lambda: threading.Thread(target=self.nano.chassis_rel, args=(dx,dy,500//max(self.ss.value(),10)*10), daemon=True).start());
+            g.addWidget(b,r,c)
+        g.setRowStretch(0,1);
+        d_btn("↑",1,1,0,100);
+        d_btn("↓",2,1,0,-100);
+        d_btn("←",1,0,-80,0);
+        d_btn("→",1,2,80,0)
+        sb = QPushButton("■");
+        sb.setFixedSize(44,44);
+        sb.setStyleSheet(f"QPushButton{{background:{C['red']};color:#fff;border:none;border-radius:22px;font-size:20px;}}QPushButton:hover{{background:#ff4d45;}}QPushButton:pressed{{background:{C['red_d']};}}");
+        sb.clicked.connect(lambda: threading.Thread(target=self.nano.chassis_stop, daemon=True).start());
+        g.addWidget(sb,2,1);
+        l.addLayout(g)
+        rr = QHBoxLayout();
+        rr.setSpacing(8)
+        for t, a in [("↻ 顺时针",90),("↺ 逆时针",-90)]:
+            b = QPushButton(t);
+            b.setStyleSheet(f"QPushButton{{background:{C['bg']};color:{C['chassis']};border:1px solid {C['chassis']};border-radius:4px;padding:6px 12px;font-size:11px;}}QPushButton:hover{{background:{C['bg2']};}}");
+            b.pressed.connect(lambda ang=a: threading.Thread(target=self.nano.chassis_rotate, args=(ang,self.ss.value()), daemon=True).start());
+            rr.addWidget(b)
+        rr.addStretch();
+        l.addLayout(rr)
+
+
+# ═══════════════════════════════════════════════════════════════
+# Tab 1: 检测页面 (DetectionPage)
+# ═══════════════════════════════════════════════════════════════
+
+class DetectionPage(QWidget):
+    """检测页面 — 显示 YOLO/ArUco 结果 + 手动 YOLO检测按钮"""
+
+    def __init__(self, vision, task_mgr, log, nano, parent=None):
+        super().__init__(parent)
+        self.vision = vision
+        self.task_mgr = task_mgr
+        self.log = log
+        self.nano = nano
+        self._setup()
+        self._timer = QTimer()
+        self._timer.timeout.connect(self._refresh)
+        self._timer.start(300)
+
+    def _setup(self):
+        l = QVBoxLayout(self);
+        l.setContentsMargins(8, 8, 8, 8);
+        l.setSpacing(6)
+
+        # ── YOLO 结果 ──
+        yg = QGroupBox("YOLO 检测结果")
+        yg.setStyleSheet(f"QGroupBox{{color:{C['cyan']};font-size:11px;font-weight:bold;border:1px solid {C['border']};border-radius:4px;margin-top:10px;padding-top:14px;}}QGroupBox::title{{subcontrol-origin:margin;left:8px;padding:0 4px;}}")
+        yl = QVBoxLayout(yg);
+        yl.setSpacing(2)
+        self.yolo_item = QLabel("等待检测...")
+        self.yolo_item.setStyleSheet(f"color:{C['text3']};font-size:20px;font-weight:bold;");
+        self.yolo_item.setFont(_f(20, QFont.Bold))
+        self.yolo_group = QLabel("")
+        self.yolo_group.setStyleSheet(f"color:{C['text2']};font-size:12px;")
+        self.yolo_conf = QProgressBar()
+        self.yolo_conf.setRange(0, 100);
+        self.yolo_conf.setFixedHeight(10);
+        self.yolo_conf.setTextVisible(False)
+        self.yolo_conf.setStyleSheet(f"QProgressBar{{background:{C['bg3']};border:none;border-radius:5px;}}QProgressBar::chunk{{background:qlineargradient(x:0,y:0,x:1,y:0,stop:0 {C['cyan']},stop:1 {C['green']});border-radius:5px;}}")
+        self.yolo_pos = QLabel("")
+        self.yolo_pos.setStyleSheet(f"color:{C['text3']};font-size:10px;")
+        yl.addWidget(self.yolo_item)
+        yl.addWidget(self.yolo_group)
+        yl.addWidget(self.yolo_conf)
+        yl.addWidget(self.yolo_pos)
+        l.addWidget(yg)
+
+        # ── 手动 YOLO检测 按钮 (绿色大按钮) ──
+        btn = QPushButton("手动 YOLO检测")
+        btn.setStyleSheet(STYLES["yolo"])
+        btn.setMinimumHeight(42)
+        btn.setCursor(QCursor(Qt.PointingHandCursor))
+        btn.setFont(_f(14, QFont.Bold))
+        btn.clicked.connect(self._manual_yolo_detect)
+        l.addWidget(btn)
+
+        # ── ArUco 结果 ──
+        ag = QGroupBox("ArUco 定位")
+        ag.setStyleSheet(yg.styleSheet().replace(C['cyan'], C['purple']))
+        al = QVBoxLayout(ag);
+        al.setSpacing(2)
+        self.aruco_id = QLabel("等待识别...")
+        self.aruco_id.setStyleSheet(f"color:{C['text3']};font-size:16px;font-weight:bold;");
+        self.aruco_id.setFont(_f(16, QFont.Bold))
+        self.aruco_zone = QLabel("")
+        self.aruco_zone.setStyleSheet(f"color:{C['text2']};font-size:12px;")
+        al.addWidget(self.aruco_id)
+        al.addWidget(self.aruco_zone)
+        l.addWidget(ag)
+
+        # ── 任务状态 ──
+        self.task_lbl = QLabel("任务: 空闲")
+        self.task_lbl.setStyleSheet(f"color:{C['text2']};font-size:11px;")
+        l.addWidget(self.task_lbl)
+        l.addStretch()
+
+    def _refresh(self):
+        """定时刷新检测结果"""
+        # YOLO
+        y = self.vision.yolo_result
+        if y:
+            self.yolo_item.setText(y['item_name'])
+            self.yolo_item.setStyleSheet(f"color:{C['cyan']};font-size:20px;font-weight:bold;")
+            self.yolo_group.setText(f"组: {y.get('zone_name', '--')}")
+            self.yolo_conf.setValue(int(y.get('conf', 0) * 100))
+            self.yolo_pos.setText(f"坐标: ({y.get('x', '--')}, {y.get('y', '--')})")
+        else:
+            if not self._manual_result_holding:
+                self.yolo_item.setText("等待检测...")
+                self.yolo_item.setStyleSheet(f"color:{C['text3']};font-size:20px;font-weight:bold;")
+                self.yolo_group.setText("")
+                self.yolo_conf.setValue(0)
+                self.yolo_pos.setText("")
+
+        # ArUco
+        a = self.vision.aruco_result
+        if a:
+            self.aruco_id.setText(f"ID{a['id']}  {a['zone']}区")
+            self.aruco_id.setStyleSheet(f"color:{C['purple']};font-size:16px;font-weight:bold;")
+            self.aruco_zone.setText(a['name'])
+        else:
+            self.aruco_id.setText("等待识别...")
+            self.aruco_id.setStyleSheet(f"color:{C['text3']};font-size:16px;font-weight:bold;")
+            self.aruco_zone.setText("")
+
+        self.task_lbl.setText(f"任务: {self.task_mgr.state}")
+
+    # ── 手动 YOLO 检测 ──
+    _manual_result_holding = False
+
+    def _manual_yolo_detect(self):
+        """手动触发 YOLO 检测 —— 抓当前帧 → TRT → 显示"""
+        try:
+            frame = getattr(self.vision, '_frame', None)
+            if frame is None:
+                # fallback: 从摄像头直接读
+                if self.vision.cap and self.vision.cap.isOpened():
+                    ret, frame = self.vision.cap.read()
+                    if not ret:
+                        self.log.err("[手动检测] 无法读取摄像头帧")
+                        return
+                else:
+                    self.log.err("[手动检测] 摄像头未打开")
+                    return
+
+            # 调用 TRT 检测
+            dets = self.vision.trt.detect(frame)
+            if dets:
+                best = max(dets, key=lambda d: d.get("c", 0))
+                cid = best.get("i", 0)
+                conf = best.get("c", 0)
+                cn = best.get("cn", ROBOCOM_CLASS_CN.get(cid, f"未知({cid})"))
+                group = best.get("g", ROBOCOM_CLASS_GROUP.get(cid, "?"))
+                bbox = best.get("b", [0, 0, 0, 0])
+                cx, cy = best.get("x", 0), best.get("y", 0)
+
+                # 更新 UI
+                self.yolo_item.setText(cn)
+                self.yolo_item.setStyleSheet(f"color:{C['green']};font-size:22px;font-weight:bold;")
+                self.yolo_group.setText(f"组: {group} (ID:{cid})")
+                self.yolo_conf.setValue(int(conf * 100))
+                self.yolo_pos.setText(f"坐标: ({cx}, {cy})  box: [{int(bbox[0])},{int(bbox[1])},{int(bbox[2])},{int(bbox[3])}]")
+
+                # 保持显示直到下一帧覆盖
+                self._manual_result_holding = True
+                QTimer.singleShot(3000, lambda: setattr(self, '_manual_result_holding', False))
+
+                self.log.ok(f"[手动检测] {cn} (ID={cid}) conf={conf:.1%} 组={group}")
+            else:
+                self.yolo_item.setText("未检测到物体")
+                self.yolo_item.setStyleSheet(f"color:{C['red']};font-size:18px;font-weight:bold;")
+                self.yolo_conf.setValue(0)
+                self.yolo_group.setText("")
+                self.yolo_pos.setText("")
+                self.log.err("[手动检测] 未检测到物体")
+
+        except Exception as e:
+            self.log.err(f"[手动检测] 错误: {e}")
+            import traceback;
+            traceback.print_exc()
+
+
+# ═══════════════════════════════════════════════════════════════
+# Tab 2: 操控页面 (ControlPage)
+# ═══════════════════════════════════════════════════════════════
+
+class ControlPage(QWidget):
+    """操控页面 — 机械臂 + 轮组 + 舵机"""
+
+    def __init__(self, nano, parent=None):
+        super().__init__(parent)
+        self.nano = nano
+        self._setup()
+
+    def _setup(self):
+        l = QVBoxLayout(self);
+        l.setContentsMargins(0, 0, 0, 0);
+        l.setSpacing(0)
+
+        tabs = QTabWidget()
+        tabs.setStyleSheet(f"""
+            QTabWidget::pane{{background:{C['bg2']};border:1px solid {C['border']};border-radius:4px;}}
+            QTabBar::tab{{background:{C['bg3']};color:{C['text2']};font-size:11px;padding:6px 16px;border:1px solid {C['border']};border-bottom:none;border-top-left-radius:4px;border-top-right-radius:4px;}}
+            QTabBar::tab:selected{{background:{C['bg2']};color:{C['cyan']};}}
+        """)
+
+        # ── 机械臂 ──
+        at = QWidget()
+        al = QVBoxLayout(at);
+        al.setContentsMargins(8, 8, 8, 8);
+        al.setSpacing(4)
+        self.joints = []
+        for nm, idx in [("J1", 0), ("J2", 1), ("J3", 2), ("J4", 3)]:
+            jc = JointCtrl(nm, idx, self.nano);
+            self.joints.append(jc);
+            al.addWidget(jc)
+        pl = QHBoxLayout();
+        pl.setSpacing(4)
+        for lbl, nm in [("回零", "HOME"), ("待抓取", "SEARCH"), ("抓取", "PICK"), ("抬起", "LIFT"), ("放置", "PLACE")]:
+            b = QPushButton(lbl);
+            b.setStyleSheet(f"QPushButton{{background:{C['bg']};color:{C['arm']};border:1px solid {C['arm']};border-radius:4px;padding:4px 8px;font-size:10px;}}QPushButton:hover{{background:{C['bg3']};}}");
+            b.clicked.connect(lambda _, n=nm: threading.Thread(target=self.nano.arm_pose, args=(n,), daemon=True).start());
+            pl.addWidget(b)
+        pl.addStretch();
+        al.addLayout(pl)
+        xl = QHBoxLayout();
+        xl.setSpacing(8);
+        xl.addWidget(QLabel("末端:"))
+        self.xyz = {}
+        for ax in ["X", "Y", "Z"]:
+            s = QSpinBox();
+            s.setRange(-500, 500);
+            s.setValue(0);
+            s.setFixedWidth(52);
+            s.setStyleSheet(f"QSpinBox{{background:{C['bg']};color:{C['text']};border:1px solid {C['border']};border-radius:3px;padding:0 2px;}}");
+            xl.addWidget(QLabel(ax));
+            xl.addWidget(s);
+            self.xyz[ax] = s
+        gb = QPushButton("移动");
+        gb.setStyleSheet(f"QPushButton{{background:{C['arm']};color:#fff;border:none;border-radius:4px;padding:4px 12px;font-size:11px;}}QPushButton:hover{{background:#d66038;}}");
+        gb.clicked.connect(lambda: threading.Thread(target=self.nano.arm_movetoxyz, args=(self.xyz["X"].value(), self.xyz["Y"].value(), self.xyz["Z"].value()), daemon=True).start());
+        xl.addWidget(gb);
+        xl.addStretch();
+        al.addLayout(xl)
+        tabs.addTab(at, "机械臂")
+
+        # ── 轮组 ──
+        ct = QWidget()
+        cl = QHBoxLayout(ct);
+        cl.setContentsMargins(8, 8, 8, 8);
+        cl.addWidget(ChassisPad(self.nano))
+        tabs.addTab(ct, "轮组")
+
+        # ── 舵机 ──
+        st = QWidget()
+        sl = QVBoxLayout(st);
+        sl.setContentsMargins(8, 8, 8, 8);
+        sl.setSpacing(8)
+        self.sv_grip = SvoSlider("夹爪", 1, self.nano, 0, 180, 90)
+        self.sv_cam = SvoSlider("相机", 2, self.nano, 0, 180, 90)
+        sl.addWidget(self.sv_grip);
+        sl.addWidget(self.sv_cam)
+        sr = QHBoxLayout();
+        sr.setSpacing(8)
+        for t, fn in [("夹爪打开", lambda: self.nano.servo_move(1, 90)),
+                      ("夹爪闭合", lambda: self.nano.servo_move(1, 10)),
+                      ("相机朝前", lambda: self.nano.servo_move(2, 90)),
+                      ("相机朝下", lambda: self.nano.servo_move(2, 0))]:
+            b = QPushButton(t);
+            b.setStyleSheet(f"QPushButton{{background:{C['bg']};color:{C['servo']};border:1px solid {C['servo']};border-radius:4px;padding:6px 12px;font-size:10px;}}QPushButton:hover{{background:{C['bg3']};}}");
+            b.clicked.connect(lambda _, f=fn: threading.Thread(target=f, daemon=True).start());
+            sr.addWidget(b)
+        sr.addStretch();
+        sl.addLayout(sr);
+        sl.addStretch()
+        tabs.addTab(st, "舵机")
+        l.addWidget(tabs)
+
+
+# ═══════════════════════════════════════════════════════════════
+# 主窗口
+# ═══════════════════════════════════════════════════════════════
+
+class MainWindow(QMainWindow):
+    closing = Signal()
+
+    def __init__(self, vision, stm32, task_mgr):
+        super().__init__()
+        self.vision = vision
+        self.stm32 = stm32
+        self.task_mgr = task_mgr
+        self.task_mgr.manual_mode = True
+        self.nano = NanoClient()
+        self._nano_ok = False
+        self._nano_check()
+
+        self.setWindowTitle("AGV 操控台 v2.0")
+        self.setStyleSheet(f"QMainWindow{{background:{C['bg']};}}")
+        scr = QApplication.primaryScreen()
+        if scr:
+            self.resize(int(scr.size().width() * 0.92), int(scr.size().height() * 0.92))
+        else:
+            self.resize(1024, 600)
+        self.setMinimumSize(800, 600)
+        self._build()
+        self._timers()
+
+    def _nano_check(self):
+        try:
+            if self.nano.status(): self._nano_ok = True; return
+        except: pass
+        self._nano_ok = False
+
+    def _build(self):
+        c = QWidget();
+        self.setCentralWidget(c);
+        r = QVBoxLayout(c);
+        r.setContentsMargins(0,0,0,0);
+        r.setSpacing(0)
+
+        # ── 顶栏 ──
+        t = QFrame();
+        t.setFixedHeight(42);
+        t.setStyleSheet(f"background:{C['bg2']};border-bottom:1px solid {C['border']};")
+        tl = QHBoxLayout(t);
+        tl.setContentsMargins(12,0,12,0)
+        d = QFrame();
+        d.setFixedSize(8,8);
+        d.setStyleSheet(f"background:{C['cyan']};border-radius:4px;")
+        tl.addWidget(d);
+        tl.addWidget(QLabel("AGV 操控台"))
+        tl.addSpacing(8);
+        tl.addWidget(QLabel("v2.0"))
+        tl.addStretch()
+        self.nl = Led(8,C["green"],C["red"]); self.nlb = QLabel("nano_agent")
+        self.tl = Led(8,C["cyan"],C["text3"]); self.tlb = QLabel("YOLO")
+        self.cl = Led(8,C["green"],C["text3"]); self.clb = QLabel("摄像头")
+        for w in (self.nlb, self.tlb, self.clb):
+            w.setStyleSheet(f"color:{C['text3']};font-size:10px;"); w.setFont(_f(10))
+        self.tim = QLabel();
+        self.tim.setStyleSheet(f"color:{C['text2']};font-size:11px;")
+        tl.addWidget(self.nl); tl.addWidget(self.nlb); tl.addSpacing(8)
+        tl.addWidget(self.tl); tl.addWidget(self.tlb); tl.addSpacing(8)
+        tl.addWidget(self.cl); tl.addWidget(self.clb); tl.addStretch(); tl.addWidget(self.tim)
+        r.addWidget(t)
+
+        # ── 主体: 左(检测+控制) | 右(可切换页面) ──
+        bd = QHBoxLayout();
+        bd.setContentsMargins(6,6,6,6);
+        bd.setSpacing(6)
+
+        # ── 左侧: 检测面板 + 控制按钮 ──
+        lf = QVBoxLayout();
+        lf.setSpacing(6)
+
+        # 检测面板
+        dp = QFrame()
+        dp.setStyleSheet(f"background:{C['bg2']};border:1px solid {C['border']};border-radius:6px;")
+        dl = QVBoxLayout(dp);
+        dl.setContentsMargins(10,8,10,8);
+        dl.setSpacing(4)
+        yr = QHBoxLayout();
+        self.yv = QLabel("等待检测...");
+        self.yv.setStyleSheet(f"color:{C['cyan']};font-size:15px;font-weight:bold;");
+        self.yv.setFont(_f(15, QFont.Bold))
+        yr.addWidget(QLabel("YOLO:")); yr.addWidget(self.yv,1);
+        dl.addLayout(yr)
+        ar = QHBoxLayout();
+        self.av = QLabel("等待识别...");
+        self.av.setStyleSheet(f"color:{C['purple']};font-size:13px;");
+        self.av.setFont(_f(13))
+        ar.addWidget(QLabel("ArUco:")); ar.addWidget(self.av,1);
+        dl.addLayout(ar)
+        self.cb = QProgressBar();
+        self.cb.setRange(0,100);
+        self.cb.setFixedHeight(6);
+        self.cb.setTextVisible(False)
+        self.cb.setStyleSheet(f"QProgressBar{{background:{C['bg3']};border:none;border-radius:3px;}}QProgressBar::chunk{{background:qlineargradient(x:0,y:0,x:1,y:0,stop:0 {C['cyan']},stop:1 {C['green']});border-radius:3px;}}")
+        dl.addWidget(self.cb)
+        lf.addWidget(dp)
+
+        # 控制按钮
+        bx = QFrame();
+        bx.setStyleSheet(f"background:{C['bg2']};border:1px solid {C['border']};border-radius:6px;")
+        bl = QVBoxLayout(bx);
+        bl.setContentsMargins(10,8,10,8);
+        bl.setSpacing(6)
+        bg = QHBoxLayout();
+        bg.setSpacing(6)
+        self.bs = Btn("▶ 启动搬运", "success");
+        self.bs.clicked.connect(self._on_start)
+        self.be = Btn("■ 紧急停止", "danger");
+        self.be.setMinimumHeight(44);
+        self.be.clicked.connect(self._on_estop)
+        bg.addWidget(self.bs,2);
+        bg.addWidget(self.be,3);
+        bl.addLayout(bg)
+        sl = QHBoxLayout();
+        sl.setSpacing(4)
+        for t, fn in [("① 检测确认", self._on_s1), ("② 找目标区", self._on_s2),
+                      ("③ 前往放置", self._on_s3), ("④ 放置复位", self._on_s4)]:
+            b = Btn(t, "ghost");
+            b.setMinimumHeight(32);
+            b.setFont(_f(10, QFont.Bold));
+            b.clicked.connect(fn);
+            sl.addWidget(b)
+        bl.addLayout(sl);
+        lf.addWidget(bx)
+        bd.addLayout(lf, 1)
+
+        # ── 右侧: 可切换页面 Tab1 检测 / Tab2 操控 ──
+        rh = QVBoxLayout();
+        rh.setSpacing(6)
+
+        # 日志 (先创建, 后面 DetectionPage 和 _timers 要用)
+        self.log = LogP()
+
+        self.side_tabs = QTabWidget()
+        self.side_tabs.setStyleSheet(f"""
+            QTabWidget::pane{{background:{C['bg2']};border:1px solid {C['border']};border-radius:4px;}}
+            QTabBar::tab{{background:{C['bg3']};color:{C['text2']};font-size:11px;padding:6px 16px;border:1px solid {C['border']};border-bottom:none;border-top-left-radius:4px;border-top-right-radius:4px;}}
+            QTabBar::tab:selected{{background:{C['bg2']};color:{C['cyan']};}}
+        """)
+        self.det_page = DetectionPage(self.vision, self.task_mgr, self.log, self.nano)
+        self.ctrl_page = ControlPage(self.nano)
+        self.side_tabs.addTab(self.det_page, "检测")
+        self.side_tabs.addTab(self.ctrl_page, "操控")
+        rh.addWidget(self.side_tabs, 1)
+
+        # 日志 (已在上面创建)
+        rh.addWidget(self.log)
+        bd.addLayout(rh, 2)
+        r.addLayout(bd, 1)
+
+    def _timers(self):
+        self.ut = QTimer();
+        self.ut.timeout.connect(self._upd);
+        self.ut.start(300)
+        self.ct = QTimer();
+        self.ct.timeout.connect(lambda: self.tim.setText(datetime.now().strftime("%H:%M:%S")));
+        self.ct.start(1000)
+        self.tim.setText(datetime.now().strftime("%H:%M:%S"))
+        self.log.ok("操控台启动")
+        self.log.ok(f"nano_agent: {'已连接' if self._nano_ok else '离线'}")
+        v = self.vision
+        self.log.ok(f"摄像头: {'已打开' if v.cap and v.cap.isOpened() else '离线'}")
+        self.log.ok(f"YOLO TRT: {'已连接' if v.trt.available else '离线'}")
+
+    def _upd(self):
+        y = self.vision.yolo_result
+        self.yv.setText(f"{y['item_name']} ({y['conf']:.0%})" if y else "等待检测...")
+        self.yv.setStyleSheet(f"color:{C['cyan']};font-size:15px;font-weight:bold;" if y else f"color:{C['text3']};font-size:15px;font-weight:bold;")
+        a = self.vision.aruco_result
+        self.av.setText(f"ID{a['id']} {a['zone']}区" if a else "等待识别...")
+        self.cb.setValue(int(y['conf']*100) if y else 0)
+        self.tl.set(self.vision.trt.available)
+        cam_ok = self.vision.cap is not None and self.vision.cap.isOpened()
+        self.cl.set(cam_ok)
+        self.nl.set(self._nano_ok)
+
+    # ── 控制 ──
+    def _on_s1(self):
+        r = self.task_mgr.manual_detect()
+        if r: self.log.ok(f"检测: {r['item_name']} ({r['conf']:.0%})"); self.task_mgr.manual_confirm(); self.log.ok("已确认")
+        else: self.log.err("未检测到物品")
+
+    def _on_s2(self):
+        a = self.vision.aruco_result
+        if a: self.log.ok(f"ArUco: ID{a['id']} {a['zone']}区"); self.task_mgr.state = "寻找目标区"
+        else: self.log.err("未识别到 ArUco")
+
+    def _on_s3(self):
+        item = self.task_mgr.current_item
+        if item and self._nano_ok:
+            from task_manager import ZONE_TO_POINT, NAV_POINTS
+            pt = NAV_POINTS.get(ZONE_TO_POINT.get(item['zone'], "P_Wait"))
+            if pt: self.nano.chassis_abs(pt["x"], pt["y"], 300); self.log.ok(f"前往 ({pt['x']},{pt['y']})")
+            self.nano.arm_pose("PLACE"); self.task_mgr.state = "前往目标区"
+
+    def _on_s4(self):
+        if self._nano_ok: self.nano.servo_move(1,10); time.sleep(0.5); self.nano.arm_home()
+        self.log.ok("放置完毕, 回零"); self.task_mgr.state = "完成"; time.sleep(1); self.task_mgr.state = "空闲"
+
+    def _on_start(self):
+        r = self.task_mgr.manual_detect()
+        if not r: self.log.err("请先放物品"); return
+        self.task_mgr.manual_confirm()
+        self.log.ok(f"搬运: {r['item_name']} → {r['zone_name']}")
+        threading.Thread(target=self._auto, daemon=True).start()
+
+    def _auto(self):
+        try:
+            time.sleep(1)
+            for _ in range(30):
+                a = self.vision.aruco_result
+                if a and self.task_mgr.current_item and a["zone"] == self.task_mgr.current_item["zone"]: break
+                time.sleep(0.5)
+            item = self.task_mgr.current_item; zone = item["zone"]; self.log.ok(f"前往 {zone}")
+            if self._nano_ok: self.nano.chassis_abs(500,500,200)
+            time.sleep(3)
+            if self._nano_ok: self.nano.servo_move(1,10); time.sleep(0.5); self.nano.arm_home()
+            self.task_mgr.state = "完成"; self.log.ok("搬运完成"); time.sleep(2); self.task_mgr.state = "空闲"
+        except Exception as e:
+            self.log.err(f"异常: {e}")
+
+    def _on_estop(self):
+        self.log.err("紧急停止!")
+        if self._nano_ok: self.nano.chassis_stop()
+        self.task_mgr.state = "错误"; self.stm32.stop(); time.sleep(1); self.task_mgr.state = "空闲"
+
+    def closeEvent(self, event):
+        self.ut.stop(); self.ct.stop(); self.closing.emit(); super().closeEvent(event)

@@ -1,0 +1,8 @@
+# AGV 上位机 Python 依赖
+# 安装: pip install -r requirements.txt
+# (在 Jetson Nano agv conda 环境中)
+
+PySide6>=6.4
+opencv-python>=4.8
+numpy>=1.24
+pyserial>=3.5

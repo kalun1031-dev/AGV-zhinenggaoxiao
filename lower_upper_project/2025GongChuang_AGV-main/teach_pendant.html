@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>AGV 示教系统</title>
+<style>
+/* ═══════════════════════════════════════════════════
+   基础主题
+   ═══════════════════════════════════════════════════ */
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-card: #1c2333;
+  --bg-hover: #252d3f;
+  --bg-active: #2d374b;
+  --border: #30363d;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
+  --accent: #58a6ff;
+  --accent-hover: #79c0ff;
+  --green: #3fb950;
+  --green-bg: rgba(63,185,80,0.15);
+  --red: #f85149;
+  --red-bg: rgba(248,81,73,0.15);
+  --orange: #d29922;
+  --orange-bg: rgba(210,153,34,0.15);
+  --radius: 8px;
+  --radius-sm: 4px;
+  --font-mono: 'Cascadia Code','JetBrains Mono','Fira Code',monospace;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ═══════════════════════════════════════════════════
+   头部
+   ═══════════════════════════════════════════════════ */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  min-height: 48px;
+}
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.header-title .icon { font-size: 22px; }
+.header-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.conn-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+}
+.conn-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.conn-dot.offline { background: var(--red); }
+
+/* ═══════════════════════════════════════════════════
+   主布局
+   ═══════════════════════════════════════════════════ */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  gap: 0;
+}
+@media (max-width: 900px) {
+  .main { flex-direction: column; }
+}
+
+/* ── 左侧面板 ── */
+.panel-left {
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .panel-left {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 6px;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+}
+
+/* ── 中间面板 ── */
+.panel-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* ── 右侧面板 ── */
+.panel-right {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  .panel-right { width: 260px; }
+}
+@media (max-width: 900px) {
+  .panel-right {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    max-height: 300px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   卡片
+   ═══════════════════════════════════════════════════ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+/* ═══════════════════════════════════════════════════
+   状态显示
+   ═══════════════════════════════════════════════════ */
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.stat-item .label { color: var(--text-secondary); }
+.stat-item .value {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.stat-item .value.ok { color: var(--green); }
+.stat-item .value.busy { color: var(--orange); }
+.stat-group-title {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+
+/* ═══════════════════════════════════════════════════
+   标签页
+   ═══════════════════════════════════════════════════ */
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius);
+  padding: 3px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+}
+.tab-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.tab-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.tab-content { flex: 1; overflow-y: auto; display: none; }
+.tab-content.active { display: block; }
+
+/* ═══════════════════════════════════════════════════
+   底盘控制
+   ═══════════════════════════════════════════════════ */
+.chassis-control {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.joystick-area {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, var(--bg-hover) 0%, var(--bg-card) 100%);
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.joystick-area:active { cursor: grabbing; }
+.joystick-knob {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  background: radial-gradient(circle at 35% 35%, var(--accent-hover), var(--accent));
+  border-radius: 50%;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 20px rgba(88,166,255,0.3);
+  pointer-events: none;
+  transition: box-shadow 0.15s;
+}
+.joystick-labels {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.joystick-labels .up { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); }
+.joystick-labels .down { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); }
+.joystick-labels .left { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); }
+.joystick-labels .right { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+
+.chassis-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chassis-row {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.btn-chassis {
+  width: 56px; height: 56px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: var(--radius);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  user-select: none;
+  transition: all 0.1s;
+}
+.btn-chassis:active, .btn-chassis.pressed {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(0.92);
+}
+.btn-chassis.rotate {
+  background: var(--orange-bg);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.btn-chassis.rotate:active {
+  background: var(--orange);
+  color: #fff;
+}
+.btn-chassis.stop {
+  background: var(--red-bg);
+  border-color: var(--red);
+  color: var(--red);
+  font-weight: 700;
+}
+.btn-chassis.stop:active {
+  background: var(--red);
+  color: #fff;
+}
+
+/* ═══════════════════════════════════════════════════
+   机械臂控制
+   ═══════════════════════════════════════════════════ */
+.arm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.arm-joint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.arm-joint-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+}
+.arm-joint-value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+.arm-btn-row {
+  display: flex;
+  gap: 4px;
+}
+.btn-jog {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  touch-action: manipulation;
+  user-select: none;
+  transition: all 0.1s;
+}
+.btn-jog:active, .btn-jog.pressed {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px rgba(88,166,255,0.4);
+}
+.btn-jog.neg:active, .btn-jog.neg.pressed {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+.arm-xyz {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.arm-xyz input {
+  width: 70px;
+  padding: 5px 6px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: center;
+}
+.arm-xyz input:focus { outline: none; border-color: var(--accent); }
+.btn-sm {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 12px;
+}
+.btn-sm:hover { background: var(--bg-hover); }
+.btn-sm.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn-sm.primary:hover { background: var(--accent-hover); }
+
+.pose-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.btn-pose {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.1s;
+}
+.btn-pose:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+/* ═══════════════════════════════════════════════════
+   舵机控制
+   ═══════════════════════════════════════════════════ */
+.servo-group { margin-bottom: 10px; }
+.servo-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.servo-header .name { color: var(--text-secondary); font-weight: 500; }
+.servo-header .val { font-family: var(--font-mono); color: var(--accent); font-size: 11px; }
+.servo-slider {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  outline: none;
+}
+.servo-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 0 4px rgba(88,166,255,0.3);
+}
+.servo-slider::-moz-range-thumb {
+  width: 18px; height: 18px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--bg-card);
+}
+.servo-presets {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+}
+.servo-presets button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-muted);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 10px;
+}
+.servo-presets button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+/* ═══════════════════════════════════════════════════
+   示教编程
+   ═══════════════════════════════════════════════════ */
+.teach-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.btn-teach {
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  transition: all 0.15s;
+}
+.btn-teach:hover { filter: brightness(1.15); }
+.btn-teach:active { transform: scale(0.96); }
+.btn-teach.record {
+  background: var(--red);
+  color: #fff;
+}
+.btn-teach.record.recording {
+  animation: pulse-red 1s infinite;
+}
+@keyframes pulse-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248,81,73,0.7); }
+  50% { box-shadow: 0 0 0 8px rgba(248,81,73,0); }
+}
+.btn-teach.run {
+  background: var(--green);
+  color: #fff;
+}
+.btn-teach.stop-btn {
+  background: var(--red);
+  color: #fff;
+}
+.btn-teach.pause-btn {
+  background: var(--orange);
+  color: #fff;
+}
+.btn-teach.save {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-teach.load {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.btn-teach.clear {
+  background: transparent;
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+.btn-teach:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ── 步骤列表 ── */
+.step-list {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-primary);
+  min-height: 100px;
+}
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  cursor: default;
+  transition: background 0.1s;
+}
+.step-item:last-child { border-bottom: none; }
+.step-item:hover { background: var(--bg-hover); }
+.step-item.active {
+  background: var(--green-bg);
+  border-left: 3px solid var(--green);
+}
+.step-item.executed {
+  background: rgba(88,166,255,0.08);
+  border-left: 3px solid var(--accent);
+}
+.step-index {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.step-item.active .step-index { background: var(--green); color: #fff; }
+.step-info { flex: 1; min-width: 0; }
+.step-comment {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-detail {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+.step-del {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  line-height: 1;
+}
+.step-del:hover { color: var(--red); background: var(--red-bg); }
+
+.step-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ── 步骤操作按钮 ── */
+.btn-step-goto, .btn-step-edit {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  line-height: 1;
+}
+.btn-step-goto:hover { color: var(--green); border-color: var(--green); }
+.btn-step-edit:hover { color: var(--accent); border-color: var(--accent); }
+.step-item.selected { background: rgba(88,166,255,0.12); }
+
+/* ── 详情编辑器 ── */
+.detail-group {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+.detail-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  padding: 2px 0;
+  color: var(--text-secondary);
+}
+.detail-row span { font-family: var(--font-mono); color: var(--text-primary); }
+.edit-input {
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 5px;
+  width: 60px;
+  text-align: center;
+}
+.edit-input:focus { outline: none; border-color: var(--accent); }
+
+/* ── 程序管理 ── */
+.program-mgmt {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+.program-mgmt input {
+  flex: 1;
+  padding: 6px 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+.program-mgmt input:focus { outline: none; border-color: var(--accent); }
+
+/* ═══════════════════════════════════════════════════
+   弹窗 / 对话框
+   ═══════════════════════════════════════════════════ */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 1000;
+  justify-content: center;
+  align-items: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 300px;
+  max-width: 90vw;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.modal-box h3 { margin-bottom: 12px; font-size: 15px; }
+.modal-list {
+  list-style: none;
+}
+.modal-list li {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.modal-list li:hover { background: var(--bg-hover); }
+.modal-list li:last-child { border-bottom: none; }
+.modal-close {
+  margin-top: 12px;
+  padding: 8px 20px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+/* ═══════════════════════════════════════════════════
+   通用
+   ═══════════════════════════════════════════════════ */
+.text-muted { color: var(--text-muted); }
+.text-green { color: var(--green); }
+.text-red { color: var(--red); }
+.text-accent { color: var(--accent); }
+.mt-2 { margin-top: 8px; }
+.mb-2 { margin-bottom: 8px; }
+.flex { display: flex; }
+.gap-2 { gap: 8px; }
+.flex-1 { flex: 1; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+
+/* ── 进度条 ── */
+.progress-bar {
+  height: 4px;
+  background: var(--bg-primary);
+  border-radius: 2px;
+  overflow: hidden;
+  margin: 4px 0;
+}
+.progress-bar .fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+
+/* ── Toast 通知 ── */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 20px;
+  font-size: 13px;
+  z-index: 2000;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  pointer-events: none;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+/* ── 滚动条 ── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ── 响应式 ── */
+@media (max-width: 900px) {
+  .joystick-area {
+    width: 150px;
+    height: 150px;
+  }
+  .joystick-knob { width: 44px; height: 44px; }
+  .arm-grid { grid-template-columns: 1fr; }
+  .panel-left .card { flex: 1; min-width: 100px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ 头部 ═══ -->
+<header class="header">
+  <div class="header-title">
+    <span class="icon">⚙</span>
+    AGV 示教系统 <span id="versionTag" style="font-size:10px;color:var(--text-muted)">v2.2</span>
+  </div>
+  <div class="header-info">
+    <span><span class="conn-dot offline" id="connDot"></span><span id="connStatus">连接中...</span></span>
+    <span id="fpsDisplay">-- FPS</span>
+    <span id="modeDisplay">模式: --</span>
+    <span id="timeDisplay">--:--:--</span>
+  </div>
+</header>
+
+<!-- ═══ 主布局 ═══ -->
+<div class="main">
+
+  <!-- ── 左侧: 状态面板 ── -->
+  <div class="panel-left" id="panelLeft">
+    <div class="card" style="flex:1">
+      <div class="card-title">📊 实时状态</div>
+      <div class="stat-grid">
+        <div class="stat-group-title">底盘</div>
+        <div class="stat-item"><span class="label">X</span><span class="value" id="svCarX">--</span></div>
+        <div class="stat-item"><span class="label">Y</span><span class="value" id="svCarY">--</span></div>
+        <div class="stat-item"><span class="label">航向</span><span class="value" id="svHeading">--</span></div>
+        <div class="stat-item"><span class="label">到位</span><span class="value" id="svReached">--</span></div>
+
+        <div class="stat-group-title">机械臂</div>
+        <div class="stat-item"><span class="label">J1</span><span class="value" id="svJ1">--</span></div>
+        <div class="stat-item"><span class="label">J2</span><span class="value" id="svJ2">--</span></div>
+        <div class="stat-item"><span class="label">J3</span><span class="value" id="svJ3">--</span></div>
+        <div class="stat-item"><span class="label">J4</span><span class="value" id="svJ4">--</span></div>
+
+        <div class="stat-group-title">舵机</div>
+        <div class="stat-item"><span class="label">夹爪</span><span class="value" id="svGripper">--</span></div>
+        <div class="stat-item"><span class="label">相机</span><span class="value" id="svCamera">--</span></div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="card-title">📌 示教进度</div>
+      <div class="stat-grid">
+        <div class="stat-item"><span class="label">步骤</span><span class="value" id="svStepCount">0</span></div>
+        <div class="stat-item"><span class="label">当前</span><span class="value" id="svCurrentStep">--</span></div>
+        <div class="stat-item"><span class="label">状态</span><span class="value" id="svTeachState">空闲</span></div>
+      </div>
+      <div class="progress-bar mt-2"><div class="fill" id="teachProgress" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- ── 中间: 控制面板 ── -->
+  <div class="panel-center">
+    <!-- 标签页 -->
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="tab-chassis">🚗 底盘</button>
+      <button class="tab-btn" data-tab="tab-arm">🦾 机械臂</button>
+      <button class="tab-btn" data-tab="tab-servo">🔧 舵机</button>
+      <button class="tab-btn" data-tab="tab-teach">📋 示教</button>
+    </div>
+
+    <!-- 标签: 底盘 -->
+    <div class="tab-content active" id="tab-chassis">
+      <div style="display:flex;flex-direction:column;gap:10px;padding:8px">
+        <!-- ⚡ 底盘快捷移动 (1米步进) -->
+        <div style="background:#1c2333;border:1px solid #30363d;border-radius:6px;padding:10px">
+          <div style="font-weight:bold;color:#d29922;font-size:14px;margin-bottom:8px;text-align:center">⚡ 底盘快捷移动 (1米步进)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;max-width:320px;margin:0 auto">
+            <div></div>
+            <button class="btn-chassis-move" data-x="0" data-y="1000" style="width:100%;height:64px;font-size:18px;font-weight:bold;border-radius:8px;background:#1a3a1a;color:#3fb950;border:2px solid #3fb950;cursor:pointer;touch-action:manipulation">▲ 前进 1m</button>
+            <div></div>
+            <button class="btn-chassis-move" data-x="-1000" data-y="0" style="width:100%;height:64px;font-size:18px;font-weight:bold;border-radius:8px;background:#1a2a3a;color:#58a6ff;border:2px solid #58a6ff;cursor:pointer;touch-action:manipulation">◀ 左移 1m</button>
+            <button class="btn-chassis-move stop-btn" style="width:100%;height:64px;font-size:18px;font-weight:bold;border-radius:8px;background:#3a1a1a;color:#f85149;border:2px solid #f85149;cursor:pointer;touch-action:manipulation">■ 停止</button>
+            <!-- 旋转按钮 -->
+            <button class="btn-chassis-rotate" data-angle="-90" style="width:100%;height:64px;font-size:16px;font-weight:bold;border-radius:8px;background:#2a1a3a;color:#d29922;border:2px solid #d29922;cursor:pointer;touch-action:manipulation">↺ 左旋 90°</button>
+            <button class="btn-chassis-rotate" data-angle="90" style="width:100%;height:64px;font-size:16px;font-weight:bold;border-radius:8px;background:#2a1a3a;color:#d29922;border:2px solid #d29922;cursor:pointer;touch-action:manipulation">↻ 右旋 90°</button>
+            <button class="btn-chassis-move" data-x="1000" data-y="0" style="width:100%;height:64px;font-size:18px;font-weight:bold;border-radius:8px;background:#1a2a3a;color:#58a6ff;border:2px solid #58a6ff;cursor:pointer;touch-action:manipulation">▶ 右移 1m</button>
+            <div></div>
+            <button class="btn-chassis-move" data-x="0" data-y="-1000" style="width:100%;height:64px;font-size:18px;font-weight:bold;border-radius:8px;background:#1a3a1a;color:#3fb950;border:2px solid #3fb950;cursor:pointer;touch-action:manipulation">▼ 后退 1m</button>
+            <div></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px;font-size:12px;color:var(--text-muted)">
+            <span>移动速度:</span>
+            <input type="range" id="moveSpeed" min="30" max="300" value="150" style="width:100px">
+            <span id="moveSpeedLabel">150</span><span>mm/s</span>
+          </div>
+        </div>
+        <!-- 全局速度 -->
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);justify-content:center">
+          <span>全局转速:</span>
+          <input type="range" id="wheelSpeed" min="50" max="500" value="150" style="width:100px">
+          <span id="wheelSpeedLabel">150</span><span>Hz</span>
+          <span style="margin-left:12px">步数:</span>
+          <input type="number" id="wheelSteps" value="200" min="10" max="5000" step="10" style="width:60px;background:#222;color:#fff;border:1px solid #444;padding:3px;border-radius:3px">
+          <button id="btnWheelStop" style="background:#8b0000;color:#fff;padding:4px 12px;border-radius:4px;font-size:12px">全部停止</button>
+        </div>
+        <!-- 4台电机独立控制 -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <!-- 电机1 -->
+          <div style="background:#1c2333;border:1px solid #30363d;border-radius:6px;padding:8px">
+            <div style="font-weight:bold;color:#58a6ff;font-size:13px;margin-bottom:4px">电机1 (前左)</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+              <button class="btn-wheel-neg" data-motor="1" data-dir="-1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">◀</button>
+              <span id="wheelV1" style="color:#0f0;font:12px monospace;min-width:36px;text-align:center">0</span>
+              <button class="btn-wheel-pos" data-motor="1" data-dir="1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">▶</button>
+            </div>
+            <div style="display:flex;gap:4px;margin-top:4px;font-size:10px;color:#888;justify-content:center">
+              <span>步数:</span><input type="number" id="ws1" value="200" min="10" max="5000" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+              <span>转速:</span><input type="number" id="wv1" value="150" min="50" max="500" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+            </div>
+          </div>
+          <!-- 电机2 -->
+          <div style="background:#1c2333;border:1px solid #30363d;border-radius:6px;padding:8px">
+            <div style="font-weight:bold;color:#ff0;font-size:13px;margin-bottom:4px">电机2 (前右)</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+              <button class="btn-wheel-neg" data-motor="2" data-dir="-1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">◀</button>
+              <span id="wheelV2" style="color:#0f0;font:12px monospace;min-width:36px;text-align:center">0</span>
+              <button class="btn-wheel-pos" data-motor="2" data-dir="1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">▶</button>
+            </div>
+            <div style="display:flex;gap:4px;margin-top:4px;font-size:10px;color:#888;justify-content:center">
+              <span>步数:</span><input type="number" id="ws2" value="200" min="10" max="5000" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+              <span>转速:</span><input type="number" id="wv2" value="150" min="50" max="500" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+            </div>
+          </div>
+          <!-- 电机3 -->
+          <div style="background:#1c2333;border:1px solid #30363d;border-radius:6px;padding:8px">
+            <div style="font-weight:bold;color:#3fb950;font-size:13px;margin-bottom:4px">电机3 (后左)</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+              <button class="btn-wheel-neg" data-motor="3" data-dir="-1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">◀</button>
+              <span id="wheelV3" style="color:#0f0;font:12px monospace;min-width:36px;text-align:center">0</span>
+              <button class="btn-wheel-pos" data-motor="3" data-dir="1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">▶</button>
+            </div>
+            <div style="display:flex;gap:4px;margin-top:4px;font-size:10px;color:#888;justify-content:center">
+              <span>步数:</span><input type="number" id="ws3" value="200" min="10" max="5000" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+              <span>转速:</span><input type="number" id="wv3" value="150" min="50" max="500" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+            </div>
+          </div>
+          <!-- 电机4 -->
+          <div style="background:#1c2333;border:1px solid #30363d;border-radius:6px;padding:8px">
+            <div style="font-weight:bold;color:#f85149;font-size:13px;margin-bottom:4px">电机4 (后右)</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+              <button class="btn-wheel-neg" data-motor="4" data-dir="-1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">◀</button>
+              <span id="wheelV4" style="color:#0f0;font:12px monospace;min-width:36px;text-align:center">0</span>
+              <button class="btn-wheel-pos" data-motor="4" data-dir="1" style="width:40px;height:40px;font-size:18px;border-radius:4px;background:#333;color:#fff;border:1px solid #555">▶</button>
+            </div>
+            <div style="display:flex;gap:4px;margin-top:4px;font-size:10px;color:#888;justify-content:center">
+              <span>步数:</span><input type="number" id="ws4" value="200" min="10" max="5000" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+              <span>转速:</span><input type="number" id="wv4" value="150" min="50" max="500" style="width:48px;background:#222;color:#fff;border:1px solid #444;padding:2px;font-size:11px">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 标签: 机械臂 -->
+    <div class="tab-content" id="tab-arm">
+      <div class="arm-grid">
+        <div class="arm-joint">
+          <div class="arm-joint-label">J1 / 底座旋转 <span class="arm-joint-value" id="armV1">0</span></div>
+          <div class="arm-btn-row">
+            <button class="btn-jog neg" data-joint="1" data-dir="-1">◀</button>
+            <button class="btn-jog pos" data-joint="1" data-dir="1">▶</button>
+          </div>
+        </div>
+        <div class="arm-joint">
+          <div class="arm-joint-label">J2 / 大臂 <span class="arm-joint-value" id="armV2">0</span></div>
+          <div class="arm-btn-row">
+            <button class="btn-jog neg" data-joint="2" data-dir="-1">▼</button>
+            <button class="btn-jog pos" data-joint="2" data-dir="1">▲</button>
+          </div>
+        </div>
+        <div class="arm-joint">
+          <div class="arm-joint-label">J3 / 小臂 <span class="arm-joint-value" id="armV3">0</span></div>
+          <div class="arm-btn-row">
+            <button class="btn-jog neg" data-joint="3" data-dir="-1">▼</button>
+            <button class="btn-jog pos" data-joint="3" data-dir="1">▲</button>
+          </div>
+        </div>
+        <div class="arm-joint">
+          <div class="arm-joint-label">J4 / 末端 <span class="arm-joint-value" id="armV4">0</span></div>
+          <div class="arm-btn-row">
+            <button class="btn-jog neg" data-joint="4" data-dir="-1">◀</button>
+            <button class="btn-jog pos" data-joint="4" data-dir="1">▶</button>
+          </div>
+        </div>
+      </div>
+      <!-- XYZ 控制 -->
+      <div class="arm-xyz">
+        <span style="font-size:12px;color:var(--text-secondary)">XYZ:</span>
+        <input type="number" id="armX" value="0" placeholder="X"> mm
+        <input type="number" id="armY" value="175" placeholder="Y"> mm
+        <input type="number" id="armZ" value="199" placeholder="Z"> mm
+        <button class="btn-sm primary" id="btnMoveXYZ">移动</button>
+        <button class="btn-sm" id="btnHome">🏠 HOME</button>
+      </div>
+      <!-- 预设姿态 -->
+      <div class="pose-btns" id="poseBtns"></div>
+    </div>
+
+    <!-- 标签: 舵机 -->
+    <div class="tab-content" id="tab-servo">
+      <div class="servo-group">
+        <div class="servo-header">
+          <span class="name">🖐 夹爪</span>
+          <span class="val" id="svVal1">215°</span>
+        </div>
+        <input type="range" class="servo-slider" id="svSlider1" min="0" max="270" value="215">
+        <div class="servo-presets">
+          <button data-addr="1" data-angle="258">松开</button>
+          <button data-addr="1" data-angle="100">半开</button>
+          <button data-addr="1" data-angle="215">闭合</button>
+        </div>
+      </div>
+      <div class="servo-group">
+        <div class="servo-header">
+          <span class="name">📷 相机</span>
+          <span class="val" id="svVal2">180°</span>
+        </div>
+        <input type="range" class="servo-slider" id="svSlider2" min="0" max="270" value="180">
+        <div class="servo-presets">
+          <button data-addr="2" data-angle="150">朝下</button>
+          <button data-addr="2" data-angle="180">朝前</button>
+        </div>
+      </div>
+      <div class="servo-group">
+        <div class="servo-header">
+          <span class="name">📦 托盘下</span>
+          <span class="val" id="svVal3">268°</span>
+        </div>
+        <input type="range" class="servo-slider" id="svSlider3" min="0" max="270" value="268">
+        <div class="servo-presets">
+          <button data-addr="3" data-angle="268">初始</button>
+          <button data-addr="3" data-angle="174">工作</button>
+          <button data-addr="3" data-angle="90">避让1</button>
+          <button data-addr="3" data-angle="48">避让2</button>
+        </div>
+      </div>
+      <div class="servo-group">
+        <div class="servo-header">
+          <span class="name">📦 托盘上</span>
+          <span class="val" id="svVal4">210°</span>
+        </div>
+        <input type="range" class="servo-slider" id="svSlider4" min="0" max="270" value="210">
+        <div class="servo-presets">
+          <button data-addr="4" data-angle="210">位置0</button>
+          <button data-addr="4" data-angle="131">位置1</button>
+          <button data-addr="4" data-angle="43">位置2</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 标签: 示教编程 -->
+    <div class="tab-content" id="tab-teach">
+      <div class="teach-toolbar">
+        <button class="btn-teach record" id="btnRecord">● 录制</button>
+        <button class="btn-teach run" id="btnRun">▶ 运行</button>
+        <button class="btn-teach stop-btn" id="btnTeachStop" disabled>■ 停止</button>
+        <button class="btn-teach pause-btn" id="btnPause" disabled>⏸ 暂停</button>
+      </div>
+      <div class="teach-toolbar">
+        <button class="btn-teach save" id="btnSave">💾 保存</button>
+        <button class="btn-teach load" id="btnLoad">📂 加载</button>
+        <button class="btn-teach clear" id="btnClear">🗑 清空</button>
+        <span style="font-size:11px;color:var(--text-muted);align-self:center">
+          <span id="stepCountLabel">0</span> 步
+        </span>
+      </div>
+      <div class="step-list" id="stepList">
+        <div class="step-empty">暂无步骤，使用「录制」添加</div>
+      </div>
+      <div class="program-mgmt">
+        <input type="text" id="programName" placeholder="程序名称" value="agv_program">
+        <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:4px">
+          循环: <input type="number" id="loopCount" value="1" min="1" max="99" style="width:40px;padding:4px;background:var(--bg-primary);border:1px solid var(--border);border-radius:3px;color:var(--text-primary);text-align:center">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 右侧: 步骤详情编辑器 ── -->
+  <div class="panel-right" id="panelRight">
+    <div class="card-title" style="margin-top:0;margin-bottom:8px">📝 步骤详情</div>
+    <div id="stepEditor" style="flex:1;overflow-y:auto;font-size:12px">
+      <div style="color:var(--text-muted);text-align:center;padding:20px 0">
+        点击左侧步骤查看详情<br>
+        或使用「录制」添加新步骤
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 弹窗 ═══ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <h3 id="modalTitle">加载程序</h3>
+    <ul class="modal-list" id="modalList"></ul>
+    <button class="modal-close" id="modalClose">关闭</button>
+  </div>
+</div>
+
+<!-- ═══ Toast ═══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   AGV 示教系统 - 前端控制器
+   ══════════════════════════════════════════════════════════════ */
+
+// ── 配置 ──────────────────────────────────────────────────
+const API_BASE = "http://192.168.137.2:9090";
+const POLL_INTERVAL = 200; // ms
+
+// ── 状态 ──────────────────────────────────────────────────
+let appState = {
+  connected: false,
+  running: false,
+  paused: false,
+  currentStep: -1,
+  stepCount: 0,
+  steps: [],
+  isRecording: false,
+};
+
+// ── DOM 引用 ──────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+
+// ── API 调用 ──────────────────────────────────────────────
+async function apiPost(path, data = {}) {
+  try {
+    const r = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data),
+    });
+    return await r.json();
+  } catch (e) {
+    console.error(`API ${path}:`, e);
+    showToast(`请求失败: ${e.message}`, 'error');
+    return { ok: false };
+  }
+}
+
+async function apiGet(path) {
+  try {
+    const r = await fetch(`${API_BASE}${path}`);
+    return await r.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+// ── Toast ──────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg, type = 'info') {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.borderColor = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--border)';
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ── 标签页切换 ────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab-btn').forEach(b => b.classList.remove('active'));
+    $$('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 状态轮询
+// ═══════════════════════════════════════════════════════════
+let lastStatus = null;
+
+async function pollStatus() {
+  const data = await apiGet('/api/status');
+  if (!data) return;
+
+  appState.connected = data.connected || false;
+
+  // 连接指示
+  const dot = $('connDot');
+  const connText = $('connStatus');
+  if (data.connected) {
+    dot.className = 'conn-dot online';
+    connText.textContent = '已连接';
+  } else {
+    dot.className = 'conn-dot offline';
+    connText.textContent = '离线模式';
+  }
+  $('modeDisplay').textContent = data.connected ? 'SSH 已连接' : 'SSH 未连接';
+
+  $('fpsDisplay').textContent = `${data.fps || 0} FPS`;
+
+  // 底盘状态
+  if (data.car) {
+    $('svCarX').textContent = `${data.car.x} mm`;
+    $('svCarY').textContent = `${data.car.y} mm`;
+    $('svHeading').textContent = `${data.car.heading?.toFixed(1) || '0'}°`;
+    const reached = data.car.reached;
+    $('svReached').textContent = reached ? '● 已到位' : '● 运动中';
+    $('svReached').className = `value ${reached ? 'ok' : 'busy'}`;
+  }
+
+  // 机械臂
+  if (data.arm) {
+    const j = data.arm.joints || [0,0,0,0];
+    $('svJ1').textContent = j[0];
+    $('svJ2').textContent = j[1];
+    $('svJ3').textContent = j[2];
+    $('svJ4').textContent = j[3] || 0;
+    $('armV1').textContent = j[0];
+    $('armV2').textContent = j[1];
+    $('armV3').textContent = j[2];
+    $('armV4').textContent = j[3] || 0;
+    // 轮子电机位置
+    updateWheelPositions(data);
+  }
+
+  // 舵机
+  if (data.servos) {
+    $('svGripper').textContent = `${data.servos.gripper?.toFixed(1) || '--'}°`;
+    $('svCamera').textContent = `${data.servos.camera?.toFixed(1) || '--'}°`;
+    $('svVal1').textContent = `${data.servos.gripper?.toFixed(1) || '0'}°`;
+    $('svVal2').textContent = `${data.servos.camera?.toFixed(1) || '0'}°`;
+    $('svVal3').textContent = `${data.servos.tray3?.toFixed(1) || '0'}°`;
+    $('svVal4').textContent = `${data.servos.tray4?.toFixed(1) || '0'}°`;
+  }
+
+  // 示教状态
+  appState.running = data.teach?.running || false;
+  appState.paused = data.teach?.paused || false;
+  appState.currentStep = data.teach?.step_index ?? -1;
+
+  if (data.teach?.running) {
+    $('svTeachState').textContent = data.teach?.paused ? '⏸ 已暂停' : '▶ 运行中';
+    $('svTeachState').className = `value ${data.teach?.paused ? 'busy' : 'ok'}`;
+  } else {
+    $('svTeachState').textContent = '⏹ 空闲';
+    $('svTeachState').className = 'value';
+  }
+
+  // 更新按钮状态
+  updateTeachButtons();
+  lastStatus = data;
+}
+
+// ── 示教按钮状态 ──────────────────────────────────────────
+function updateTeachButtons() {
+  const runBtn = $('btnRun');
+  const stopBtn = $('btnTeachStop');
+  const pauseBtn = $('btnPause');
+  const recordBtn = $('btnRecord');
+
+  if (appState.running) {
+    runBtn.disabled = true;
+    stopBtn.disabled = false;
+    pauseBtn.disabled = false;
+    pauseBtn.textContent = appState.paused ? '▶ 继续' : '⏸ 暂停';
+    recordBtn.disabled = true;
+  } else {
+    runBtn.disabled = appState.steps.length === 0;
+    stopBtn.disabled = true;
+    pauseBtn.disabled = true;
+    pauseBtn.textContent = '⏸ 暂停';
+    recordBtn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 底盘轮子电机独立控制（4台电机，每台独立正/反转）
+// ═══════════════════════════════════════════════════════════
+
+// 全局速度滑块
+$('wheelSpeed').addEventListener('input', function() {
+  $('wheelSpeedLabel').textContent = this.value;
+});
+
+// 全部停止
+$('btnWheelStop').addEventListener('click', () => {
+  apiPost('/api/wheel/stop', { motor: 0 });
+  resetAllWheelButtons();
+  showToast('全部停止');
+});
+
+// 重置所有轮子按钮样式
+function resetAllWheelButtons() {
+  document.querySelectorAll('.btn-wheel-pos, .btn-wheel-neg').forEach(b => {
+    b.style.background = '#333';
+    b.classList.remove('active');
+  });
+}
+
+// 轮子点动：点一下转，再点一下停
+const wheelState = {};
+
+document.querySelectorAll('.btn-wheel-pos, .btn-wheel-neg').forEach(btn => {
+  const motor = parseInt(btn.dataset.motor);
+  const dir = parseInt(btn.dataset.dir);
+  const key = motor + '_' + dir;
+
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (wheelState[key]) {
+      // 正在转 → 停止
+      apiPost('/api/wheel/stop', { motor: 0 });
+      btn.style.background = '#333';
+      btn.classList.remove('active');
+      wheelState[key] = false;
+    } else {
+      // 停止 → 开始转
+      resetAllWheelButtons();
+      Object.keys(wheelState).forEach(k => wheelState[k] = false);
+      const speed = parseInt($('wheelSpeed').value || 200);
+      apiPost('/api/wheel/jog', { motor, direction: dir, speed });
+      btn.style.background = '#3a5a8c';
+      btn.classList.add('active');
+      wheelState[key] = true;
+    }
+  });
+
+  btn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    btn.click();
+  });
+});
+
+// 更新轮子位置
+function updateWheelPositions(data) {
+  const wheels = data.wheels || [0, 0, 0, 0];
+  for (let m = 1; m <= 4; m++) {
+    const el = document.getElementById('wheelV' + m);
+    if (el) el.textContent = wheels[m - 1] || 0;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 底盘快捷移动 (1米步进)
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.btn-chassis-move').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    if (btn.classList.contains('stop-btn')) {
+      await apiPost('/api/chassis/stop', {});
+      showToast('■ 已停止', 'info');
+      return;
+    }
+    const x = parseInt(btn.dataset.x) || 0;
+    const y = parseInt(btn.dataset.y) || 0;
+    const speed = parseInt($('moveSpeed').value) || 150;
+    // 时间 = 距离 / 速度 (1000mm / speed mm/s)
+    const time = Math.round(1000 / speed * 1000); // ms
+    const dirLabel = y > 0 ? '前进' : y < 0 ? '后退' : x > 0 ? '右移' : '左移';
+    btn.style.opacity = '0.6';
+    btn.textContent = '⏳ ' + dirLabel + '...';
+    const result = await apiPost('/api/chassis/rel', { x, y, time });
+    btn.style.opacity = '1';
+    btn.textContent = (y > 0 ? '▲ 前进 1m' : y < 0 ? '▼ 后退 1m' : x > 0 ? '▶ 右移 1m' : '◀ 左移 1m');
+    if (result.ok) {
+      showToast('✅ ' + dirLabel + ' 1m 完成', 'success');
+    }
+  });
+  btn.addEventListener('touchstart', e => { e.preventDefault(); btn.click(); });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 旋转控制
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.btn-chassis-rotate').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const angle = parseInt(btn.dataset.angle) || 90;
+    const speed = parseInt($('moveSpeed').value) || 150;
+    const dirLabel = angle > 0 ? '右旋' : '左旋';
+    btn.style.opacity = '0.6';
+    btn.textContent = '⏳ ' + dirLabel + '...';
+    const result = await apiPost('/api/chassis/rotate', { angle, speed });
+    btn.style.opacity = '1';
+    btn.textContent = (angle > 0 ? '↻ 右旋 90°' : '↺ 左旋 90°');
+    if (result.ok) {
+      showToast('✅ ' + dirLabel + ' 90° 完成', 'success');
+    }
+  });
+  btn.addEventListener('touchstart', e => { e.preventDefault(); btn.click(); });
+});
+
+// 移动速度滑块// 移动速度滑块
+$('moveSpeed').addEventListener('input', function() {
+  $('moveSpeedLabel').textContent = this.value;
+});
+
+// ═══════════════════════════════════════════════════════════
+// 机械臂控制
+
+// 点动按钮（绝对位置累加）
+document.querySelectorAll('.btn-jog').forEach(btn => {
+  const joint = parseInt(btn.dataset.joint);
+  const dir = parseInt(btn.dataset.dir);
+  let interval = null;
+  let busy = false;
+
+  function startJog() {
+    btn.classList.add('pressed');
+    busy = false;
+    doJogStep();
+    interval = setInterval(doJogStep, 250);
+  }
+
+  function doJogStep() {
+    if (busy) return;  // 上一次还没走完，跳过
+    busy = true;
+    apiPost('/api/arm/jog_rel', { joint, direction: dir, steps: 600 })
+      .then(() => { busy = false; })
+      .catch(() => { busy = false; });
+  }
+
+  function stopJog() {
+    btn.classList.remove('pressed');
+    if (interval) {
+      clearInterval(interval);
+      interval = null;
+    }
+    busy = false;
+  }
+
+  btn.addEventListener('mousedown', startJog);
+  btn.addEventListener('mouseup', stopJog);
+  btn.addEventListener('mouseleave', stopJog);
+  btn.addEventListener('touchstart', e => { e.preventDefault(); startJog(); });
+  btn.addEventListener('touchend', e => { e.preventDefault(); stopJog(); });
+  btn.addEventListener('touchcancel', stopJog);
+});
+
+// XYZ 移动
+$('btnMoveXYZ').addEventListener('click', () => {
+  const x = parseFloat($('armX').value) || 0;
+  const y = parseFloat($('armY').value) || 175;
+  const z = parseFloat($('armZ').value) || 199;
+  apiPost('/api/arm/movetoxyz', { x, y, z });
+  showToast(`移动到 (${x}, ${y}, ${z})`, 'success');
+});
+
+// HOME
+$('btnHome').addEventListener('click', () => {
+  apiPost('/api/arm/home');
+  showToast('回到 HOME 位置', 'success');
+});
+
+// 预设姿态
+async function loadPoseButtons() {
+  const data = await apiGet('/api/poses');
+  const poses = data?.poses || ['HOME','SEARCH','PICK_READY','PICK','LIFT','PLACE'];
+  const container = $('poseBtns');
+  container.innerHTML = '';
+  poses.forEach(name => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-pose';
+    btn.textContent = name;
+    btn.addEventListener('click', () => {
+      apiPost('/api/arm/pose', { name });
+      showToast(`姿态: ${name}`, 'success');
+    });
+    container.appendChild(btn);
+  });
+}
+loadPoseButtons();
+
+// 导航点
+async function loadNavPoints() {
+  const data = await apiGet('/api/navpoints');
+  const pts = data?.points || {};
+  let selectedNav = null;
+  const container = $('navPointBtns');
+  container.innerHTML = '';
+  Object.entries(pts).forEach(([name, pos]) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-pose';
+    btn.textContent = name;
+    btn.style.fontSize = '10px';
+    btn.addEventListener('click', () => {
+      selectedNav = { name, ...pos };
+      // 高亮
+      container.querySelectorAll('button').forEach(b => b.style.borderColor = 'var(--border)');
+      btn.style.borderColor = 'var(--accent)';
+    });
+    container.appendChild(btn);
+  });
+  $('btnGoPose').addEventListener('click', () => {
+    if (selectedNav) {
+      apiPost('/api/chassis/move', {
+        mode: 'absolute',
+        x: selectedNav.x,
+        y: selectedNav.y,
+        time: 2000,
+      });
+      showToast(`前往 ${selectedNav.name} (${selectedNav.x}, ${selectedNav.y})`, 'success');
+    } else {
+      showToast('请先选择一个导航点', 'error');
+    }
+  });
+}
+loadNavPoints();
+
+// ═══════════════════════════════════════════════════════════
+// 舵机控制
+// ═══════════════════════════════════════════════════════════
+let servoDebounce = {};
+
+[1,2,3,4].forEach(addr => {
+  const slider = $(`svSlider${addr}`);
+  slider.addEventListener('input', function() {
+    // 实时显示
+    const valEl = $(`svVal${addr}`);
+    if (valEl) valEl.textContent = `${this.value}°`;
+  });
+  slider.addEventListener('change', function() {
+    apiPost('/api/servo', { addr, angle: parseFloat(this.value) });
+  });
+});
+
+// 舵机预设按钮
+document.querySelectorAll('.servo-presets button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const addr = parseInt(btn.dataset.addr);
+    const angle = parseFloat(btn.dataset.angle);
+    $(`svSlider${addr}`).value = angle;
+    $(`svVal${addr}`).textContent = `${angle}°`;
+    apiPost('/api/servo', { addr, angle });
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 示教编程
+// ═══════════════════════════════════════════════════════════
+
+// ── 录制按钮 ──────────────────────────────────────────
+$('btnRecord').addEventListener('click', async () => {
+  const result = await apiPost('/api/teach/record', { comment: `步骤 ${appState.steps.length + 1}` });
+  if (result.ok) {
+    showToast(`已录制步骤 #${result.count}`, 'success');
+    selectedStepIndex = result.count - 1;
+    await refreshSteps();
+    showStepEditor(selectedStepIndex);
+  }
+});
+
+// ── 运行 ──────────────────────────────────────────────
+$('btnRun').addEventListener('click', async () => {
+  const loop = parseInt($('loopCount').value) || 1;
+  const result = await apiPost('/api/teach/run', { loop });
+  if (result.ok) {
+    showToast('▶ 开始运行示教程序', 'success');
+  } else {
+    showToast(result.msg || '运行失败', 'error');
+  }
+});
+
+// ── 停止 ──────────────────────────────────────────────
+$('btnTeachStop').addEventListener('click', async () => {
+  await apiPost('/api/teach/stop');
+  showToast('■ 已停止', 'error');
+  refreshSteps();
+});
+
+// ── 暂停/继续 ──────────────────────────────────────────
+$('btnPause').addEventListener('click', async () => {
+  const result = await apiPost('/api/teach/pause');
+  if (result.ok) {
+    showToast(appState.paused ? '▶ 已继续' : '⏸ 已暂停', 'info');
+  }
+});
+
+// ── 清空 ──────────────────────────────────────────────
+$('btnClear').addEventListener('click', async () => {
+  if (appState.steps.length === 0) return;
+  if (!confirm('确定清空所有步骤？')) return;
+  await apiPost('/api/teach/clear');
+  showToast('已清空所有步骤', 'info');
+  await refreshSteps();
+});
+
+// ── 保存 ──────────────────────────────────────────────
+$('btnSave').addEventListener('click', async () => {
+  const name = $('programName').value.trim();
+  if (!name) { showToast('请输入程序名称', 'error'); return; }
+  const result = await apiPost('/api/teach/save', { name });
+  if (result.ok) {
+    showToast(result.msg || '保存成功', 'success');
+  } else {
+    showToast(result.msg || '保存失败', 'error');
+  }
+});
+
+// ── 加载 ──────────────────────────────────────────────
+$('btnLoad').addEventListener('click', async () => {
+  const data = await apiGet('/api/teach/programs');
+  const programs = data?.programs || [];
+  if (programs.length === 0) {
+    showToast('没有已保存的程序', 'error');
+    return;
+  }
+  showModal('加载程序', programs, async (name) => {
+    const result = await apiPost('/api/teach/load', { name });
+    if (result.ok) {
+      showToast(result.msg, 'success');
+      await refreshSteps();
+    } else {
+      showToast(result.msg || '加载失败', 'error');
+    }
+    closeModal();
+  }, name => ({
+    label: name,
+    action: '加载',
+  }));
+});
+
+// ── 步骤刷新 ──────────────────────────────────────────
+let selectedStepIndex = -1;
+
+async function refreshSteps() {
+  const data = await apiGet('/api/teach/steps');
+  if (!data) return;
+  appState.steps = data.steps || [];
+  appState.stepCount = data.count || 0;
+  appState.currentStep = data.current_index ?? -1;
+  appState.running = data.running || false;
+  appState.paused = data.paused || false;
+
+  $('svStepCount').textContent = appState.stepCount;
+  $('stepCountLabel').textContent = appState.stepCount;
+
+  const current = appState.currentStep;
+  if (current >= 0) {
+    $('svCurrentStep').textContent = `#${current + 1}/${appState.stepCount}`;
+    const progress = appState.stepCount > 0 ? ((current + 1) / appState.stepCount * 100) : 0;
+    $('teachProgress').style.width = `${Math.min(100, progress)}%`;
+  } else {
+    $('svCurrentStep').textContent = '--';
+    $('teachProgress').style.width = '0%';
+  }
+
+  renderStepList();
+  updateTeachButtons();
+} // end refreshSteps
+
+function renderStepList() {
+  const el = $('stepList');
+  if (appState.steps.length === 0) {
+    el.innerHTML = '<div class="step-empty">暂无步骤，使用「录制」添加</div>';
+    return;
+  }
+  el.innerHTML = appState.steps.map((step, i) => {
+    const isActive = i === appState.currentStep && appState.running;
+    const isDone = appState.running && i < appState.currentStep;
+    const isSel = i === selectedStepIndex;
+    let cls = 'step-item';
+    if (isActive) cls += ' active';
+    else if (isDone) cls += ' executed';
+    if (isSel && !isActive) cls += ' selected';
+
+    const c = step.chassis || {};
+    const aj = step.arm?.joints || [];
+    const sv = step.servos || {};
+    return `
+    <div class="${cls}" data-index="${i}">
+      <span class="step-index">${i + 1}</span>
+      <div class="step-info" style="cursor:pointer">
+        <div class="step-comment">${escHtml(step.comment || '步骤 ' + (i+1))}</div>
+        <div class="step-detail">
+          ${c.x !== undefined ? `📍(${c.x}, ${c.y})` : ''}
+          ${aj[0] !== undefined ? ` 🤖J:${aj[0]}|${aj[1]}|${aj[2]}` : ''}
+          ${sv.gripper ? ` 🖐${sv.gripper}°` : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:2px;flex-shrink:0">
+        <button class="btn-step-goto" data-index="${i}" title="前往">▶</button>
+        <button class="btn-step-edit" data-index="${i}" title="编辑">✎</button>
+        <button class="step-del" data-index="${i}" title="删除">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // 点击选择
+  el.querySelectorAll('.step-info').forEach(el2 => {
+    el2.addEventListener('click', e => {
+      const idx = parseInt(e.currentTarget.closest('.step-item').dataset.index);
+      selectedStepIndex = idx;
+      renderStepList();
+      showStepEditor(idx);
+    });
+  });
+
+  // 前往
+  el.querySelectorAll('.btn-step-goto').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.index);
+      await apiPost('/api/teach/goto', { index: idx });
+      showToast('前往步骤 ' + (idx + 1), 'success');
+    });
+  });
+
+  // 编辑
+  el.querySelectorAll('.btn-step-edit').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.index);
+      selectedStepIndex = idx;
+      renderStepList();
+      showStepEditor(idx, true);
+    });
+  });
+
+  // 删除
+  el.querySelectorAll('.step-del').forEach(btn => {
+    btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.index);
+      await apiPost('/api/teach/step/delete', { index: idx });
+      if (selectedStepIndex === idx) { selectedStepIndex = -1; showStepEditor(-1); }
+      else if (selectedStepIndex > idx) selectedStepIndex--;
+      await refreshSteps();
+    });
+  });
+} // end renderStepList
+
+function showStepEditor(idx, editMode) {
+  const el = $('stepEditor');
+  if (idx < 0 || idx >= appState.steps.length) {
+    el.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:20px 0">点击左侧步骤查看详情<br>或使用「录制」添加新步骤</div>';
+    return;
+  }
+  const step = appState.steps[idx];
+  const c = step.chassis || {};
+  const aj = step.arm?.joints || [];
+  const sv = step.servos || {};
+  const editing = editMode === true;
+  const read = v => editing ? `<input class="edit-input" value="${v}">` : `<span>${v}</span>`;
+
+  el.innerHTML = `
+    <div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>#${idx + 1}</strong>
+        <div style="display:flex;gap:4px">
+          <button class="btn-sm" onclick="moveStep(${idx}, -1)">↑ 上移</button>
+          <button class="btn-sm" onclick="moveStep(${idx}, 1)">↓ 下移</button>
+          <button class="btn-sm primary" id="btnSaveEdit" style="${editing?'':'display:none'}">💾 保存</button>
+          <button class="btn-sm" id="btnToggleEdit">${editing ? '取消' : '✎ 编辑'}</button>
+        </div>
+      </div>
+      <input class="edit-input" id="editComment" value="${escHtml(step.comment || '')}" style="width:100%;margin-top:4px;font-size:12px">
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div class="detail-group">
+        <div class="detail-label">📍 底盘位置</div>
+        <div class="detail-row">X: ${read(c.x)}</div>
+        <div class="detail-row">Y: ${read(c.y)}</div>
+        <div class="detail-row">航向: ${read(c.heading || 0)}</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-label">🤖 机械臂关节</div>
+        <div class="detail-row">J1: ${read(aj[0] || 0)}</div>
+        <div class="detail-row">J2: ${read(aj[1] || 0)}</div>
+        <div class="detail-row">J3: ${read(aj[2] || 0)}</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-label">🖐 夹爪</div>
+        <div class="detail-row">角度: ${read(sv.gripper || 215)}°</div>
+      </div>
+      <div class="detail-group">
+        <div class="detail-label">📷 相机</div>
+        <div class="detail-row">角度: ${read(sv.camera || 181)}°</div>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;gap:6px">
+      <button class="btn-sm primary" onclick="gotoStep(${idx})">▶ 前往此位置</button>
+      <button class="btn-sm" onclick="replaceWithCurrent(${idx})">● 用当前位置替换</button>
+    </div>
+  `;
+
+  $('btnToggleEdit').onclick = () => showStepEditor(idx, !editing);
+  if (editing) {
+    $('btnSaveEdit').onclick = () => saveStepEdit(idx);
+  }
+}
+
+async function moveStep(idx, dir) {
+  await apiPost('/api/teach/step/reorder', { index: idx, direction: dir });
+  selectedStepIndex = idx + dir;
+  await refreshSteps();
+  showStepEditor(selectedStepIndex);
+}
+
+async function gotoStep(idx) {
+  await apiPost('/api/teach/goto', { index: idx });
+  showToast('前往步骤 ' + (idx + 1), 'success');
+}
+
+async function replaceWithCurrent(idx) {
+  // 用当前姿态替换
+  const result = await apiPost('/api/teach/record', { comment: '替换步骤' });
+  if (result.ok) {
+    // 删除原步骤
+    await apiPost('/api/teach/step/delete', { index: idx });
+    // 移动新录制的到最后
+    await refreshSteps();
+    showStepEditor(-1);
+    selectedStepIndex = -1;
+  }
+}
+
+async function saveStepEdit(idx) {
+  const step = appState.steps[idx];
+  if (!step) return;
+  // 从编辑器中读取
+  const inputs = $('stepEditor').querySelectorAll('.edit-input');
+  const comment = document.getElementById('editComment')?.value || step.comment;
+  // 读取数值字段 —— 通过 DOM 顺序
+  const values = [];
+  inputs.forEach(inp => { const v = parseFloat(inp.value); if (!isNaN(v)) values.push(v); });
+  // values order: x, y, heading, j1, j2, j3, gripper, camera
+  const updated = {
+    comment: comment,
+    chassis: { x: values[0] || step.chassis?.x, y: values[1] || step.chassis?.y,
+              heading: values[2] !== undefined ? values[2] : step.chassis?.heading },
+    arm: { joints: [values[3] || 0, values[4] || 0, values[5] || 0, 0],
+           xyz: step.arm?.xyz || [0, 175, 199] },
+    servos: { gripper: values[6] || 215, camera: values[7] || 181,
+              tray3: step.servos?.tray3 || 268, tray4: step.servos?.tray4 || 210 },
+  };
+  await apiPost('/api/teach/step', { index: idx, step: updated });
+  await refreshSteps();
+  showStepEditor(idx);
+  showToast('已保存', 'success');
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// 弹窗
+// ═══════════════════════════════════════════════════════════
+let modalCallback = null;
+
+function showModal(title, items, onSelect, formatFn) {
+  $('modalTitle').textContent = title;
+  const list = $('modalList');
+  list.innerHTML = items.map(item => {
+    const f = formatFn ? formatFn(item) : { label: item, action: '选择' };
+    return `<li data-value="${item}">
+      <span>${f.label}</span>
+      <span style="color:var(--accent);font-size:12px">${f.action}</span>
+    </li>`;
+  }).join('');
+  list.querySelectorAll('li').forEach(li => {
+    li.addEventListener('click', () => {
+      const val = li.dataset.value;
+      if (onSelect) onSelect(val);
+    });
+  });
+  $('modalOverlay').classList.add('open');
+  modalCallback = () => {};
+}
+
+function closeModal() {
+  $('modalOverlay').classList.remove('open');
+}
+
+$('modalClose').addEventListener('click', closeModal);
+$('modalOverlay').addEventListener('click', e => {
+  if (e.target === $('modalOverlay')) closeModal();
+});
+
+// ═══════════════════════════════════════════════════════════
+// 时钟
+// ═══════════════════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  $('timeDisplay').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+// ═══════════════════════════════════════════════════════════
+// 主循环
+// ═══════════════════════════════════════════════════════════
+async function mainLoop() {
+  await pollStatus();
+  await refreshSteps();
+}
+
+setInterval(mainLoop, POLL_INTERVAL);
+setInterval(updateClock, 1000);
+updateClock();
+
+// 初次加载
+setTimeout(mainLoop, 100);
+
+console.log('AGV 示教系统已启动');
+console.log(`API 地址: ${API_BASE}`);
+</script>
+</body>
+</html>

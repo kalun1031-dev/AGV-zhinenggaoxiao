@@ -1,0 +1,16 @@
+# 睿抗 包裹识别数据集 (9类)
+path: C:\Users\kalun\Desktop\2025GongChuang_AGV-main\dataset_ruikang
+train: images/train
+val: images/val
+
+nc: 9
+names:
+  0: tv
+  1: ac
+  2: fridge
+  3: tissue
+  4: clothes
+  5: toothbrush
+  6: banana
+  7: apple
+  8: orange

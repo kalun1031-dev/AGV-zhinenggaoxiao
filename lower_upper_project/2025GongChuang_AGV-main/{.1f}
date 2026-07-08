@@ -1,0 +1,11 @@
+=== 检查引擎 ===
+total 23896
+drwxr-xr-x 2 kalun kalun     4096 6月  13 16:25 .
+drwxr-xr-x 4 kalun kalun     4096 6月  13 16:10 ..
+-rw-rw-r-- 1 kalun kalun 11606328 6月  13 16:25 yolov8n_fp16.engine
+-rw-r--r-- 1 kalun kalun 12851087 6月  13 16:13 yolov8n.onnx
+=== 验证引擎输出 ===
+  File "<string>", line 12
+    with open(/mnt/sdcard/agv_data/models/yolov8n_fp16.engine,rb) as f:
+              ^
+SyntaxError: invalid syntax

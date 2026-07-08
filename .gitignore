@@ -1,0 +1,16 @@
+# Local/editor noise only. Project artifacts are intentionally tracked.
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+*.log.tmp
+*.pyc
+__pycache__/
+.idea/
+.vscode/.ropeproject
+
+# Generated build outputs, especially ESP-IDF paths that exceed Windows limits.
+build/
+*.obj
+*.o
+*.a

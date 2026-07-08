@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "autoPort": true,
+  "configurations": [
+    {
+      "name": "AGV Teach System",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "teach_pendant_server.py"],
+      "port": 8080
+    }
+  ]
+}

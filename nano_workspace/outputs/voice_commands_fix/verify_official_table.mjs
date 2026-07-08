@@ -1,0 +1,10 @@
+﻿import fs from "node:fs/promises";
+import { FileBlob, SpreadsheetFile } from "@oai/artifact-tool";
+const path = "C:/Users/kalun/Desktop/AGV语音命令词协议列表_官方例程格式版.xlsx";
+const wb = await SpreadsheetFile.importXlsx(await FileBlob.load(path));
+const region = await wb.inspect({kind:"region", sheetId:"命令词预处理", range:"A1:G141", maxChars:4000});
+console.log(region.ndjson);
+const preview = await wb.render({sheetName:"命令词预处理", range:"A1:G90", scale:1, format:"png"});
+await fs.mkdir("C:/Users/kalun/Documents/jeston nano/outputs/voice_commands_fix", {recursive:true});
+await fs.writeFile("C:/Users/kalun/Documents/jeston nano/outputs/voice_commands_fix/preview_official_table.png", new Uint8Array(await preview.arrayBuffer()));
+console.log("preview ok");

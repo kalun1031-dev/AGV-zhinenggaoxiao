@@ -1,0 +1,18 @@
+# YOLOv5 dataset.yaml — 包裹识别 9 类物品
+# ⚠️ 标注文件(.txt)中 class_id 与以下 names 严格对应
+#  detect.py 中的 CLASS_NAMES 因模型学习偏差在索引4和6做了互换补偿
+#  具体见 README 8.3 节"标签类别错位"
+train: /home/noetic/yolo_dataset/images
+val: /home/noetic/yolo_dataset/images
+
+nc: 9
+names:
+  0: tv           # 电视机
+  1: ac           # 空调    (注意：detect.py → apple)
+  2: fridge       # 冰箱    (注意：detect.py → clothes)
+  3: tissue       # 卫生纸  (注意：detect.py → toothbrush)
+  4: clothes      # 衣服    (注意：detect.py → ac)
+  5: toothbrush   # 牙刷    (注意：detect.py → banana)
+  6: banana       # 香蕉    (注意：detect.py → tissue)
+  7: apple        # 苹果    (注意：detect.py → orange)
+  8: orange       # 橘子    (注意：detect.py → fridge)
