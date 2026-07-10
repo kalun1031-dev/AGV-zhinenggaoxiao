@@ -1,17 +1,34 @@
 param(
-  [string]$NanoHost = "192.168.9.196",
+  [Parameter(Mandatory = $true)]
+  [string]$NanoHost,
   [string]$NanoUser = "kalun",
-  [string]$RemoteDir = "/home/kalun/agv_上位机"
+  [string]$RemoteDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $NanoWorkspace = Join-Path $RepoRoot "nano_workspace"
 $PosePresets = Join-Path $RepoRoot "pose_presets"
+$UpperProjectRoot = Join-Path $RepoRoot "lower_upper_project\2025GongChuang_AGV-main"
+$UpperDirName = [string]::Concat([char]0x4E0A, [char]0x4F4D, [char]0x673A)
+$AgvDirName = "agv_$UpperDirName"
+
+if (-not $RemoteDir) {
+  $RemoteDir = "/home/$NanoUser/$AgvDirName"
+}
 
 if (!(Test-Path $NanoWorkspace)) {
   throw "nano_workspace not found: $NanoWorkspace"
 }
+
+$UpperEntry = Get-ChildItem -Path $UpperProjectRoot -Recurse -File -Filter "main.py" |
+  Where-Object { Test-Path (Join-Path $_.Directory.FullName "presenter.py") } |
+  Select-Object -First 1
+
+if (-not $UpperEntry) {
+  throw "upper workspace containing main.py and presenter.py was not found under: $UpperProjectRoot"
+}
+$UpperWorkspace = $UpperEntry.Directory.FullName
 
 $Target = "$NanoUser@$NanoHost"
 
@@ -47,7 +64,10 @@ if (Test-Path $PosePresets) {
   scp "$PosePresets\*.json" "$Target`:$RemoteDir/poses/"
 }
 
-ssh $Target "cd '$RemoteDir' && chmod +x *.sh || true"
+ssh $Target "mkdir -p '$RemoteDir/$UpperDirName'"
+scp -r "$UpperWorkspace\*" "$Target`:$RemoteDir/$UpperDirName/"
+
+ssh $Target "cd '$RemoteDir' && chmod +x *.sh '$UpperDirName'/*.sh || true"
 
 Write-Host "Deployment finished. SSH: ssh $Target"
 Write-Host "Start command: cd $RemoteDir && ./start_agv.remote.sh"

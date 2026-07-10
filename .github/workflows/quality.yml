@@ -1,0 +1,33 @@
+name: repository-quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Repository quality checks
+        run: python scripts/repo_quality_check.py
+
+      - name: Compile active Python entry points
+        run: >-
+          python -m py_compile
+          nano_workspace/nano_agent.py
+          nano_workspace/voice_agent.py
+          nano_workspace/trt_yolo_server.py
+          nano_workspace/models/build_robocom_trt.py

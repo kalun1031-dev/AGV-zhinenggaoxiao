@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "AGV Embodied Intelligence: Edge Perception, Voice Interaction and Mobile Manipulation"
+abstract: >-
+  A Jetson Nano based mobile manipulation research prototype integrating
+  COCO object detection, TensorRT inference, offline voice interaction,
+  STM32 chassis control, a four-axis arm, teaching tools, and a digital twin.
+authors:
+  - name: "kalun1031-dev"
+repository-code: "https://github.com/kalun1031-dev/AGV-zhinenggaoxiao"
+url: "https://github.com/kalun1031-dev/AGV-zhinenggaoxiao"
+license: Unlicense
+version: 0.1.0
+date-released: 2026-07-11
+keywords:
+  - AGV
+  - embodied intelligence
+  - Jetson Nano
+  - TensorRT
+  - YOLOv5
+  - STM32
+  - voice control
+  - digital twin

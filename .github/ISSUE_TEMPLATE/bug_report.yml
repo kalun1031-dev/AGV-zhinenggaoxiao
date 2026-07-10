@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a reproducible software or hardware integration defect
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: Problem
+      description: What happened and what did you expect?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Commit
+      placeholder: git rev-parse HEAD
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment and hardware
+      description: JetPack, TensorRT, Python, camera, serial mapping, MCU firmware
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Remove passwords, keys, private IP details, faces, and personal data
+  - type: checkboxes
+    attributes:
+      label: Safety
+      options:
+        - label: I stopped the robot and isolated the motion workspace before debugging.
+          required: true
+        - label: I removed secrets and personal data from this report.
+          required: true

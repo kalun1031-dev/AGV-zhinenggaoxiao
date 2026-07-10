@@ -1,0 +1,32 @@
+name: Experiment report
+description: Submit reproducible measurements or a regression result
+title: "[Experiment]: "
+labels: [experiment]
+body:
+  - type: input
+    attributes:
+      label: Commit
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Research question
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Protocol and environment
+      description: Link the protocol, model hashes, hardware, thresholds, sample count, and warmup
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Raw artifacts
+      description: Link CSV, logs, and scripts that regenerate the summary
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Result and limitations
+    validations:
+      required: true
