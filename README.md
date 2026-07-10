@@ -22,7 +22,7 @@
 
 ## Overview
 
-This project implements a complete **embodied intelligence AGV** (Automated Guided Vehicle) system designed for the **2026 National Intelligent Vehicle Competition (全国大学生智能汽车竞赛)**. The system integrates real-time visual perception, edge inference acceleration, voice interaction, and mechatronic control into a single autonomous platform.
+This project implements a complete **embodied intelligence AGV** (Automated Guided Vehicle) system designed for **intelligent vehicle and robotics competitions**. The system integrates real-time visual perception, edge inference acceleration, voice interaction, and mechatronic control into a single autonomous platform.
 
 **Key contributions:**
 
@@ -362,8 +362,8 @@ This project is released into the **Public Domain** under the Unlicense. See [LI
 - [Ultralytics YOLOv5](https://github.com/ultralytics/yolov5) for detection framework
 - [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) for inference acceleration
 - [OpenImages](https://storage.googleapis.com/openimages) for dataset annotations
-- 2026 National Intelligent Vehicle Competition (全国大学生智能汽车竞赛) organizers
+- Related intelligent vehicle and robotics competition organizers
 
 <p align="center">
-  <sub>Built for the 2026 National Intelligent Vehicle Competition &middot; AGV Intelligent & Efficient</sub>
+  <sub>Built for intelligent vehicle competitions &middot; AGV Intelligent & Efficient</sub>
 </p>
