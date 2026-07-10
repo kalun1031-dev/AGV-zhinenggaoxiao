@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/figures/operator-console.png" alt="AGV operator console with live camera and TensorRT status" width="900">
+  <img src="docs/figures/robot-full-system.jpg" alt="Physical AGV with omnidirectional chassis, four-axis arm and onboard display" width="900">
 </p>
 
 ## 摘要
@@ -20,6 +20,33 @@
 本项目是一套面向仓储与家庭服务实验的移动操作机器人原型。系统以 Jetson Nano 为边缘计算节点，将视觉检测、人员跟随、离线语音命令、全向底盘、四轴机械臂、Web 示教器和数字孪生界面接入统一控制链路。仓库同时保留 STM32 下位机、语音模块、模型转换、姿态流程与部署脚本，目标是让读者能够从软件仓库追踪到实际硬件行为。
 
 **English abstract.** This repository contains a research prototype for an embodied-intelligence AGV. A Jetson Nano coordinates COCO object detection, TensorRT inference, person following, offline voice commands, an omnidirectional chassis, a four-axis arm, and browser-based teaching/digital-twin tools. The repository emphasizes traceable interfaces and reproducible deployment rather than unsupported performance claims.
+
+## 真实系统图 / Real-system evidence
+
+以下照片和截图均来自本项目实际设备与实际运行界面，不是概念渲染图。
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/figures/robot-hardware-closeup.jpg" alt="Jetson Nano, voice module, arm mechanism and live operator display" width="100%"><br>
+      <sub>Jetson Nano、语音模块、机械臂机构与实时视觉操控台</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/figures/operator-console.png" alt="Live operator console with TensorRT camera feed" width="100%"><br>
+      <sub>真实相机输入、TensorRT 状态和任务操控台</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/figures/arm-preset-tool.png" alt="Arm preset and JSON teaching tool" width="100%"><br>
+      <sub>机械臂预设、关节点动、JSON 导入导出与流程执行</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/figures/digital-twin-console.png" alt="Digital twin map and multi-step teaching console" width="100%"><br>
+      <sub>数字孪生地图、路径规划与多步骤示教程序</sub>
+    </td>
+  </tr>
+</table>
 
 > [!IMPORTANT]
 > 当前活跃 ONNX 模型虽然沿用历史文件名 `robocom_v2_best.onnx`，但经模型图检查，其输出为 `1 x 25200 x 85`，对应 **80 类 COCO YOLOv5n**，不是旧 README 曾描述的 9 类模型。详见 [模型与数据卡](docs/MODEL_AND_DATA_CARD.md)。

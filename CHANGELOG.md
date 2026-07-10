@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 整车、Jetson/机械臂硬件、实时操控台、机械臂预设工具和数字孪生系统的真实项目图片。
+
 ### Planned
 
 - 提交可审计的 Jetson Nano benchmark 原始 CSV；
