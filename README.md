@@ -22,7 +22,7 @@
 
 ## Overview
 
-This project implements a complete **embodied intelligence AGV** (Automated Guided Vehicle) system designed for the **2025 Engineering Innovation Competition (工创赛)**. The system integrates real-time visual perception, edge inference acceleration, voice interaction, and mechatronic control into a single autonomous platform.
+This project implements a complete **embodied intelligence AGV** (Automated Guided Vehicle) system designed for the **2026 National Intelligent Vehicle Competition (全国大学生智能汽车竞赛)**. The system integrates real-time visual perception, edge inference acceleration, voice interaction, and mechatronic control into a single autonomous platform.
 
 **Key contributions:**
 
@@ -215,7 +215,7 @@ PyTorch YOLOv5 (.pt)
 
 ### Dataset
 
-Training data uses OpenImages with custom YOLO-format annotations. The dataset is included in `lower_upper_project/2025GongChuang_AGV-main/dataset_openimages_ruikang/` with train/val splits.
+Training data uses OpenImages with custom YOLO-format annotations. The dataset is included in `lower_upper_project/2025GongChuang_AGV-main/dataset_openimages_ruikang/` with train/val splits. *(Legacy directory name retained for path compatibility.)*
 
 ---
 
@@ -312,7 +312,7 @@ AGV-zhinenggaoxiao/
   digital_twin_website/           # Digital twin web system
   docs/                            # Documentation and diagrams
   lower_upper_project/
-    2025GongChuang_AGV-main/
+    AGV-main/                      # STM32 firmware, PCB models, YOLO dataset
       电路/                        # PCB models (STEP), EDA project
       程序/                        # STM32 firmware, Bluetooth app
       dataset_openimages_ruikang/  # YOLO training dataset
@@ -340,10 +340,10 @@ AGV-zhinenggaoxiao/
 If you find this project useful in your research, please cite:
 
 ```bibtex
-@misc{agv_zhinenggaoxiao_2025,
+@misc{agv_zhinenggaoxiao_2026,
   title     = {AGV Embodied Intelligence: Edge AI Deployment on Jetson Nano},
   author    = {kalun1031-dev},
-  year      = {2025},
+  year      = {2026},
   publisher = {GitHub},
   url       = {https://github.com/kalun1031-dev/AGV-zhinenggaoxiao}
 }
@@ -362,8 +362,8 @@ This project is released into the **Public Domain** under the Unlicense. See [LI
 - [Ultralytics YOLOv5](https://github.com/ultralytics/yolov5) for detection framework
 - [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) for inference acceleration
 - [OpenImages](https://storage.googleapis.com/openimages) for dataset annotations
-- 2025 Engineering Innovation Competition (工创赛) organizers
+- 2026 National Intelligent Vehicle Competition (全国大学生智能汽车竞赛) organizers
 
 <p align="center">
-  <sub>Built for the 2025 Engineering Innovation Competition &middot; AGV Intelligent & Efficient</sub>
+  <sub>Built for the 2026 National Intelligent Vehicle Competition &middot; AGV Intelligent & Efficient</sub>
 </p>
