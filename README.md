@@ -48,6 +48,27 @@
   </tr>
 </table>
 
+## 演示视频 / Demonstration videos
+
+视频使用项目原始录制内容生成仓库友好的 H.264 压缩版；点击封面打开 MP4。
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <a href="docs/media/agv-overview.mp4"><img src="docs/media/agv-overview.jpg" alt="AGV overall introduction video" width="100%"></a><br>
+      <sub>AGV 总体介绍</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="docs/media/arm-teach-demo.mp4"><img src="docs/media/arm-teach-demo.jpg" alt="Arm teaching pendant demonstration video" width="100%"></a><br>
+      <sub>机械臂示教器 Demo</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="docs/media/person-follow-demo.mp4"><img src="docs/media/person-follow-demo.jpg" alt="Vision person-following demonstration video" width="100%"></a><br>
+      <sub>视觉跟随人 Demo（无轮组版本）</sub>
+    </td>
+  </tr>
+</table>
+
 > [!IMPORTANT]
 > 当前活跃 ONNX 模型虽然沿用历史文件名 `robocom_v2_best.onnx`，但经模型图检查，其输出为 `1 x 25200 x 85`，对应 **80 类 COCO YOLOv5n**，不是旧 README 曾描述的 9 类模型。详见 [模型与数据卡](docs/MODEL_AND_DATA_CARD.md)。
 
